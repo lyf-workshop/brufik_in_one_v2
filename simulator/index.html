@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="application-name" content="brufik-simulator">
+  <meta name="theme-color" content="#eef3fa">
+  <title>小歪模拟器 · Brufik V2</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand"><img src="./mark.svg" width="38" height="38" alt=""><h1>小歪模拟器</h1><span class="version">V2.0</span></div>
+    <div class="tools">
+      <span class="online"><b></b><span id="systemStatus">本地运行</span></span>
+      <button id="help" class="icon-btn" title="使用说明" aria-label="使用说明"><i data-lucide="circle-help"></i></button>
+      <button id="capture" class="primary" title="保存当前模型截图"><i data-lucide="camera"></i><span>保存截图</span></button>
+    </div>
+  </header>
+  <main>
+    <div class="stage" id="stage">
+      <div class="viewport" id="viewport"></div>
+      <div class="tip" role="status" id="loading"><i data-lucide="loader-circle" class="spin"></i>正在组装小歪…</div>
+      <div class="view-tools">
+        <div class="select-wrap">
+          <button id="viewButton" aria-haspopup="true" aria-expanded="false" class="tool"><i data-lucide="box"></i><span id="viewLabel">立体视角</span><i data-lucide="chevron-down" class="small"></i></button>
+          <div id="viewList" class="menu" hidden>
+            <button data-view="perspective">立体视角</button>
+            <button data-view="front">正面视角</button>
+            <button data-view="side">侧面视角</button>
+            <button data-view="rear">背面视角</button>
+            <button data-view="top">俯视视角</button>
+          </div>
+        </div>
+        <button id="grid" class="tool square" aria-pressed="true" title="显示或隐藏网格" aria-label="显示或隐藏网格"><i data-lucide="grid-2x2"></i></button>
+      </div>
+      <div class="view-end">
+        <button id="resetView" class="tool square" title="重置视角" aria-label="重置视角"><i data-lucide="focus"></i></button>
+        <button id="expand" class="tool square" title="全屏查看" aria-label="全屏查看"><i data-lucide="maximize"></i></button>
+      </div>
+      <div id="cloudPanel" hidden>
+        <button id="cloudToggle" aria-expanded="true"><i data-lucide="cloud"></i>云端互动<i class="small" data-lucide="chevron-down"></i></button>
+        <div id="cloudControls">
+          <div class="cloud-line"><span id="cloudStatus" role="status">连接中…</span><button id="reconnect" title="重新连接" aria-label="重新连接"><i data-lucide="rotate-cw"></i></button></div>
+          <button id="demo" data-mode="sample">样图跟随演示</button>
+          <button id="remote" data-mode="remote">开启云端相机</button>
+          <p>云端相机会将画面通过 SSH 发到你的 VPS，处理后不保存。</p>
+          <div class="cloud-buttons">
+            <button data-action="greeting">打招呼</button><button data-action="curious">好奇</button>
+            <button data-action="shy">害羞</button><button data-action="dj">蹦迪</button>
+          </div>
+          <label><input id="readAloud" type="checkbox">本机朗读台词</label>
+        </div>
+      </div>
+      <div class="video-card" hidden id="cameraCard">
+        <div class="video-feed"><video id="camera" muted playsinline></video><canvas id="sampleFrame" hidden width="320" height="240"></canvas><div id="faceBox" hidden></div></div>
+        <div class="video-status"><b></b><span id="cameraStatus">正在启动…</span><button id="stopCamera" title="关闭相机" aria-label="关闭相机"><i data-lucide="x"></i></button></div>
+      </div>
+      <div class="zoom">
+        <button id="increase" title="放大" aria-label="放大"><i data-lucide="plus"></i></button>
+        <button id="zoomValue" title="恢复缩放" aria-label="恢复缩放">100%</button>
+        <button id="decrease" title="缩小" aria-label="缩小"><i data-lucide="minus"></i></button>
+      </div>
+      <div class="mode-block">
+        <div class="modes" role="group" aria-label="控制模式">
+          <button data-mode="manual" aria-pressed="true"><i data-lucide="sliders-horizontal"></i>手动控制</button>
+          <button data-mode="pointer" aria-pressed="false"><i data-lucide="mouse-pointer-2"></i>鼠标跟随</button>
+          <button data-mode="face" aria-pressed="false"><i data-lucide="scan-face"></i>人脸跟随</button>
+        </div>
+        <div class="hint" id="hint">拖动旋转视角   ·   滚轮缩放   ·   双击复位</div>
+      </div>
+      <div role="status" id="notice" class="notice" hidden></div>
+    </div>
+    <aside>
+      <div id="voiceTabs" role="group" aria-label="模拟器面板" hidden>
+        <button aria-pressed="true" id="chatTab"><i data-lucide="audio-lines"></i>语音对话</button>
+        <button aria-pressed="false" id="controlsTab"><i data-lucide="sliders-horizontal"></i>动作控制</button>
+      </div>
+      <div id="voicePanel" hidden>
+        <div class="voice-heading">
+          <h2><span id="voiceState" role="status">等待开始</span></h2>
+          <button id="clearVoice" title="清空本页对话" disabled><i data-lucide="trash-2"></i>清空</button>
+        </div>
+        <div id="voiceLog" role="log" aria-label="对话字幕">
+          <div id="voiceWelcome">
+            <i data-lucide="audio-lines"></i>
+            <strong>你好，我是小歪</strong>
+            <p>点击「开始对话」后直接说话，<br>停顿时我会自动回答。</p>
+          </div>
+        </div>
+        <div id="voiceError" role="alert" hidden></div>
+        <div class="voice-actions">
+          <button id="voiceToggle" aria-pressed="false" disabled>
+            <i data-lucide="mic"></i><span>开始对话</span>
+          </button>
+          <button id="interrupt" disabled><i data-lucide="square"></i>打断</button>
+        </div>
+        <form id="voiceForm">
+          <input id="voiceText" type="text" maxlength="400" autocomplete="off" placeholder="也可以打字问小歪…" aria-label="输入对话内容">
+          <button aria-label="发送" disabled><i data-lucide="arrow-up"></i></button>
+        </form>
+        <p class="voice-privacy"><span id="voiceRoute">Windows 优先 · 腾讯云备用</span><br><span id="voicePolicy">本机识别不可用时，录音将发往腾讯云</span></p>
+      </div>
+      <section class="expression-section">
+        <div class="section-head">
+          <h2><i data-lucide="smile"></i>表情<small id="faceCount"></small></h2>
+          <button class="more" id="moreFaces">全部表情<i data-lucide="chevron-right"></i></button>
+        </div>
+        <div id="faces" class="faces"></div>
+      </section>
+      <section>
+        <div class="section-head">
+          <h2><i data-lucide="move-3d"></i>动作</h2>
+          <button class="more" id="moreMoves">全部动作<i data-lucide="chevron-right"></i></button>
+        </div>
+        <div id="moves" class="moves"></div>
+      </section>
+      <section class="servo-section">
+        <div class="section-head">
+          <h2><i data-lucide="sliders-horizontal"></i>舵机控制</h2>
+          <button class="more" id="center"><i data-lucide="rotate-ccw"></i>回中</button>
+        </div>
+        <label for="xServo"><i data-lucide="arrow-left-right"></i>水平旋转 <small>X</small><output id="xValue">90°</output></label>
+        <input type="range" id="xServo" min="10" max="170" value="90" aria-label="水平旋转 X">
+        <label for="yServo"><i data-lucide="arrow-down-up"></i>俯仰角度 <small>Y</small><output id="yValue">90°</output></label>
+        <input type="range" id="yServo" min="70" max="110" value="90" aria-label="俯仰角度 Y">
+      </section>
+      <section class="speak-row">
+        <label for="talk"><i data-lucide="audio-lines"></i>模拟说话</label>
+        <input type="checkbox" id="talk" role="switch" aria-label="模拟说话口型">
+      </section>
+    </aside>
+  </main>
+  <dialog id="library">
+    <div class="section-head"><h2 id="dialogTitle"></h2><button class="icon-btn" aria-label="关闭" id="closeDialog"><i data-lucide="x"></i></button></div>
+    <div id="faceFilters" hidden role="group" aria-label="表情分类">
+      <button data-filter="all">全部</button>
+      <button data-filter="new">新表情</button>
+      <button data-filter="classic">经典</button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <template id="guide">
+    <div class="guide">
+      <p>这是用小歪 V2 官方打印件搭建的本地模拟器。无需连接实体设备。</p>
+      <div id="voiceGuide" hidden>
+        <h3>与小歪对话</h3><p>点「开始对话」并允许使用麦克风。看到「正在听」就可以说话，每次不超过 30 秒。停顿约半秒后小歪会回答。可以直接插话，也可以点「打断」。如果听到回声，请戴耳机。</p>
+        <p>优先使用 Windows 识别与朗读，不可用时由腾讯云接手。本机入口只在备用识别时发送录音，云端入口会通过腾讯云转发音频。当前问题和最近四轮文字经 OpenClaw 交给 Sol。切到后台、动作控制面板或点「结束对话」会关闭麦克风。「清空」会结束对话并清除本页记录。</p>
+      </div>
+      <h3>观察模型</h3><p>拖动旋转，滚轮或双指缩放。双击恢复立体视角。按空格让舵机回中，用方向键调节角度。</p>
+      <h3>试试互动</h3><p>鼠标跟随模式下，在模型周围移动指针。人脸跟随模式下，试试移出画面再回来，或看着小歪几秒。切换到其他模式就会关闭摄像头。</p>
+      <h3>表情与动作</h3><p>打开「全部表情」，可按「新表情」和「经典」筛选。鼠标悬停或用 Tab 键选中即可预览，点击后小歪就会换上这个表情。试试「哼歌」搭配「蹦迪」。</p>
+      <p>选择动作或调节舵机时会回到手动模式。模拟说话仅演示口型，不会采集麦克风或生成语音。</p>
+      <h3>摄像头和隐私</h3><p>摄像头默认关闭。「人脸跟随」仅在浏览器处理。云端版的「样图跟随演示」只发送示例图，主动开启「云端相机」才会将相机画面发送给你的 VPS。截图只保存模型画面。</p>
+    </div>
+  </template>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

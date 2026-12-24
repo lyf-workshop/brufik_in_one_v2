@@ -1,0 +1,9 @@
+node_modules/
+dist/
+小歪模拟器.html
+output/
+.playwright-cli/
+public/vision/
+public/deskbot.glb
+public/deskbot.glb.hash
+public/data/

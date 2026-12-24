@@ -1,0 +1,32 @@
+{
+  "name": "brufik-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "prepare:assets": "node scripts/prepare.mjs",
+    "predev": "npm run prepare:assets",
+    "dev": "vite",
+    "prebuild": "npm run prepare:assets",
+    "build": "vite build",
+    "standalone": "npm run prepare:assets && node scripts/standalone.mjs",
+    "cloud": "node scripts/cloud.mjs --open",
+    "voice": "node scripts/cloud.mjs --voice --open",
+    "deploy:voice": "npm run build && node scripts/deploy-voice.mjs",
+    "deploy:cloud": "node scripts/deploy-cloud.mjs",
+    "preview": "vite preview",
+    "pretest": "npm run prepare:assets",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
+    "lucide": "0.544.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.2.1",
+    "occt-import-js": "0.0.23",
+    "vite": "^7.3.8"
+  }
+}

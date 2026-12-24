@@ -1,0 +1,21 @@
+[Unit]
+Description=Xiaowai private voice simulator
+After=openclaw-gateway.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/xiaowai-voice
+ExecStart=/usr/bin/sh %h/.local/share/xiaowai-voice/current/scripts/run-hub.sh serve
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=12
+TimeoutStopSec=8
+CPUQuota=180%
+MemoryHigh=760M
+MemoryMax=900M
+Nice=5
+
+[Install]
+WantedBy=default.target
