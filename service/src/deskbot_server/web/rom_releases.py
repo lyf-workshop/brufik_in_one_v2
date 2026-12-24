@@ -1,11 +1,17 @@
 """Read complete, published Deskbot v2 USB installation bundles."""
+import hashlib
 import json
 import re
 
 from deskbot_server.utils.paths import ROM_RELEASES_DIR
 
+_MAINTENANCE_PARTITION_HASHES = {
+    "fa70da6fa131b6712338008a85ebc5a8815c3d3ad79d190a9939618182ffb1e8",
+    "88432d96b4496e7aadfb7f12bd623c278348076c6d8bd7c4b565d722973042b9",
+}
 
-def published_releases():
+
+def published_releases(*, ota_only=False):
     releases = []
     for path in (ROM_RELEASES_DIR / "deskbot-v2").glob("*/manifest.json"):
         version = path.parent.name
@@ -18,6 +24,8 @@ def published_releases():
             if (manifest["version"] != version or build["chipFamily"] != "ESP32-S3"
                     or manifest.get("new_install_prompt_erase") is not True
                     or [p["offset"] for p in parts] != [0, 0x8000, 0xe000, 0x10000]):
+                continue
+            if ota_only and manifest.get("ota") is not True:
                 continue
             for part, limit in zip(parts, (0x8000, 0x9000, 0x10000, 0x700000), strict=True):
                 name = part["path"]
@@ -44,10 +52,26 @@ def release_directory(release):
     return ROM_RELEASES_DIR / "deskbot-v2" / release["version"]
 
 
+def ota_release(current_version):
+    current = tuple(map(int, current_version.split(".")))
+    for release in published_releases(ota_only=True):
+        version = release["version"]
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+            continue
+        if tuple(map(int, version.split("."))) <= current:
+            return None
+        image = release_directory(release) / release["filename"]
+        try:
+            data = image.read_bytes()
+        except OSError:
+            continue
+        if len(data) <= 0x400000 and hashlib.sha256(data).hexdigest() == release["sha256"]:
+            return dict(version=version, sha256=release["sha256"], size=len(data), filename=image.name)
+    return None
+
+
 def maintenance_manifest(version):
     """Allow only published v2 images with the known NVS and FFat boundaries."""
-    import hashlib
-
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tuple(map(int, version.split("."))) < (0, 0, 7):
         raise ValueError("USB 维护仅支持 ROM 0.0.7 及以上版本")
     release = next((r for r in published_releases() if r["version"] == version), None)
@@ -59,7 +83,7 @@ def maintenance_manifest(version):
     for part in parts:
         data = (folder / part["path"]).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        if part["offset"] == 0x8000 and digest != "fa70da6fa131b6712338008a85ebc5a8815c3d3ad79d190a9939618182ffb1e8":
+        if part["offset"] == 0x8000 and digest not in _MAINTENANCE_PARTITION_HASHES:
             raise ValueError("unknown partition table")
         if part["offset"] == 0x10000 and digest != release["sha256"]:
             raise ValueError("invalid firmware")

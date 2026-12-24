@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from deskbot_server.controller.decorators import access
 from deskbot_server.web.deps import load_session_user
 from deskbot_server.web.pages import page
-from deskbot_server.web.rom_releases import published_releases, release_directory
+from deskbot_server.web.rom_releases import ota_release, published_releases, release_directory
 from deskbot_server.web.view_helpers import ViewAPIRoute, render_template
 
 router = APIRouter(route_class=ViewAPIRoute, tags=["site"])
@@ -36,6 +38,19 @@ def index(request: Request):
 @access("public")
 def download_rom(filename: str):
     return release_download(filename)
+
+
+@router.get("/api/roms/ota")
+@access("public")
+def ota_rom(request: Request, version: Annotated[str, Query(pattern=r"^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$")]):
+    release = ota_release(version)
+    headers = {"Cache-Control": "no-store"}
+    if release is None:
+        return Response(status_code=204, headers=headers)
+    prefix = request.scope.get("root_path", "").rstrip("/")
+    filename = release.pop("filename")
+    release["path"] = f"{prefix}/static/rom/{release['version']}/{filename}"
+    return JSONResponse(release, headers=headers)
 
 
 def release_download(filename: str):

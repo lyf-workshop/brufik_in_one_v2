@@ -14,6 +14,20 @@
 
 在 Linux 或 macOS 的仓库根目录执行 `./hardware/release_rom.py`。首次发布为 `0.0.1`，之后取发布目录中最高版本的末位加一。将 `hardware/releases/deskbot-v2/<版本号>/` 整个目录（清单及四段烧录镜像）和 `hardware/firmware/utils/rom_version.h` 一起提交。普通编译和串口烧录沿用当前版本。服务端收到请求时扫描完整发布包。
 
+### Wi-Fi 固件更新
+
+已有 Deskbot v2 通过网页的 USB 烧录功能写入一次带双 OTA 槽的完整发布包。升级时关闭整片擦除，保留 Wi-Fi、设备密钥和 FFat 数据。USB 安装或恢复时使用发布目录中的四段镜像，以便恢复从出厂应用分区启动。
+
+机器人通过已配置的 HTTPS 后台查询新版本，开机约 30 秒后开始检查，之后每 15 分钟检查一次。下载通过大小和 SHA-256 校验后写入另一应用分区并重启。新固件启动时会检查本地初始化，失败时由引导程序回到上一个可启动的版本。
+
+在 Windows 的仓库根目录运行以下命令。安装后端 OTA 接口后，将整个版本目录同步到后台所用的 `hardware/releases/deskbot-v2/`。`--ota` 让这次发布可供连接该后台的机器人自动安装。首次制作 USB 迁移包时省略 `--ota`。
+
+```powershell
+python .\hardware\release_rom.py --ota
+```
+
+如果 PlatformIO 不在 PATH，用 `--pio` 指定 `platformio.exe`。发布后可在后台请求 `/api/roms/ota?version=<设备当前版本>` 核对提供的版本，HTTP 204 表示没有更新。
+
 普通模式下新设备通过签名验证即可使用已配置的服务，无需绑定。需要绑定时，在「我的设备」输入设备 ID，点击「下发验证码」，1 分钟内输入机身显示的 6 位验证码。严格模式请[通过 USB 登记设备公钥](../service/docs/esp32_pb_protocol.md#3-设备登记与升级)。普通升级保留 NVS。转赠时在开机配网页选择「恢复出厂设置」，无需原主人提前解绑。
 
 macOS 已配好开发环境时，可以运行 `./hardware/scripts/test_local.command`。脚本要求只连接一块 ESP32-S3，复用协议匹配的本机 9000 端口服务（否则尝试重启），烧录并保留 NVS，按需补登记公钥。认证成功后继续观察 60 秒，检查运行时间、连接和音频发包。启动原因、链路状态及异常摘要记录在 `hardware/link-check.log`。设备应已配好 Wi-Fi，启动地址指向这台电脑。
@@ -65,7 +79,6 @@ macOS 已配好开发环境时，可以运行 `./hardware/scripts/test_local.com
 
 Arduino 3.x 的 WiFi write timeout 补丁优先改 `NetworkClient.cpp`（见 `scripts/`）。
 
----
 
 ## 三、自行组装
 

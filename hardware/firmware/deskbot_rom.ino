@@ -23,6 +23,7 @@
 #include "boot_guide.h"
 #include "device_bootstrap.h"
 #include "device_identity.h"
+#include "firmware_ota.h"
 
 /* loopTask 只做 cmd / wifi maintain / yield；Opus encode 在 mic、decode 在 pb_runtime。
  * 覆盖弱符号 getArduinoLoopTaskStackSize（platformio.ini 另有 -DARDUINO_LOOP_STACK_SIZE）。 */
@@ -60,7 +61,11 @@ void setup() {
   Serial.printf("DESKBOT_BOOT version=%s reset_reason=%d\n", VERSION, (int)esp_reset_reason());
   if (!identity_ready) log_error("[BOOT] device key unavailable");
   log_set_level(LOG_LEVEL_WARN);
-  if (!setup_usb_bench()) { log_error("[USB] allocation failed"); return; }
+  if (!setup_usb_bench()) {
+    log_error("[USB] allocation failed");
+    firmware_ota_confirm_boot(false);
+    return;
+  }
   log_info("Initializing Deskbot...");
   log_info("[BOOT] device_id=%s", get_device_id());
 
@@ -79,12 +84,15 @@ void setup() {
   setup_FFat();
   if (!device_resume_reset()) {
     boot_guide_server_result(false, "Reset failed. Restart");
+    firmware_ota_confirm_boot(false);
     return;
   }
   setup_mic();
   setup_speaker();
   /* ESP-SR AFE（AEC/NS/AGC/VAD）：失败不致命，mic 自动退回原始帧。 */
   audio_frontend_setup();
+  // Confirm local startup before a network outage can block provisioning.
+  firmware_ota_confirm_boot(identity_ready);
 
   if (usb_bench_active()) {
     // Explicit audio bench mode: no camera/Wi-Fi/server boot dependency.
@@ -157,6 +165,7 @@ void setup() {
   log_warn("[BOOT] ready device=%s ws=%s wifi_ip=%s",
            get_device_id(), ws_url, WiFi.localIP().toString().c_str());
   log_set_level(LOG_LEVEL_WARN);
+  if (setup_firmware_ota()) task_setup_firmware_ota();
 }
 
 void loop() {
