@@ -21,6 +21,11 @@ void boot_guide_server_result(bool ok, const char* detail);
 /** 上电首屏：两道青色眼缝。 */
 void boot_guide_show_eyes();
 
+#ifdef DESKBOT_CHRISTMAS_GIFT
+/** Plays the card while setup owns the screen, and remembers a completed viewing. */
+bool boot_guide_play_christmas_gift();
+#endif
+
 /** Setup owns the screen until the display task starts. */
 void boot_guide_wait_ws_ready(unsigned timeout_ms, bool voice_started);
 void boot_guide_camera_started(bool ok);

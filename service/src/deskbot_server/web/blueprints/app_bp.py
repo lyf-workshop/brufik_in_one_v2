@@ -103,6 +103,8 @@ def api_list_devices(request: Request, user: RequireUser):
                     "online": live_map.get(d.device_id, {}).get("online", False),
                     "last_seen": live_map.get(d.device_id, {}).get("last_seen", "—"),
                     "last_sync": live_map.get(d.device_id, {}).get("last_sync", "—"),
+                    "conversation_state": live_map.get(d.device_id, {}).get("conversation_state", "offline"),
+                    "last_pb_ack": live_map.get(d.device_id, {}).get("last_pb_ack"),
                     "is_current": d.device_id == current,
                 }
                 for d in devices

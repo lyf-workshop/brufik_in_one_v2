@@ -159,6 +159,7 @@ int list_networks(bool rescan, String (&uniq_ssid)[kMaxScanOut], int (&uniq_rssi
   return uniq_count;
 }
 
+#ifndef DESKBOT_CHRISTMAS_GIFT
 void show_welcome() {
   g_wifi_server.sendHeader("Cache-Control", "no-store");
   g_wifi_server.send_P(200, "text/html; charset=utf-8", R"HTML(<!doctype html>
@@ -174,6 +175,7 @@ a{display:inline-block;text-decoration:none;font:inherit;font-weight:600;padding
 <a href="http://192.168.4.1/" target="_blank" rel="noopener noreferrer">开始配置</a>
 </main></body></html>)HTML");
 }
+#endif
 
 void show_settings() {
   g_wifi_server.sendHeader("Cache-Control", "no-store");
@@ -205,7 +207,11 @@ static void register_portal_routes_once() {
     redirect_to_portal();
     return true;
   });
+#ifdef DESKBOT_CHRISTMAS_GIFT
+  g_wifi_server.on("/welcome", HTTP_GET, show_settings);
+#else
   g_wifi_server.on("/welcome", HTTP_GET, show_welcome);
+#endif
   g_wifi_server.on("/", HTTP_GET, show_settings);
   g_wifi_server.on("/settings", HTTP_GET, show_settings);
 
@@ -245,11 +251,11 @@ static void register_portal_routes_once() {
       new_password = "";
     }
     if (new_ssid.length() == 0) {
-      send_err(400, "SSID cannot be empty");
+      send_err(400, "请选择或输入 Wi‑Fi 名称");
       return;
     }
     if (!nvs_wifi_upsert(new_ssid.c_str(), new_password.c_str(), !clear_password)) {
-      send_err(500, "Failed to save credentials");
+      send_err(500, "保存 Wi‑Fi 失败，请重试");
       return;
     }
     g_wifi_ssid = new_ssid;
@@ -259,6 +265,18 @@ static void register_portal_routes_once() {
       g_wifi_password = saved[0].password;
     }
     Serial.printf("[wifi] credentials saved ssid=%s\r\n", new_ssid.c_str());
+#ifdef DESKBOT_CHRISTMAS_GIFT
+    if (g_wifi_server.arg("connect") == "1") {
+      if (!nvs_ws_set_active_id("builtin")) {
+        send_err(500, "服务器设置保存失败，请重试");
+        return;
+      }
+      send_ok();
+      delay(300);  // Let the phone receive the response before closing the hotspot.
+      g_wifi_done_config = true;
+      return;
+    }
+#endif
     send_ok_body("\"message\":\"WiFi configuration saved\"");
   });
 

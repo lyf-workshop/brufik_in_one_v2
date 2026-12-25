@@ -333,6 +333,31 @@ def test_home_servo_preset_sent_as_one_sequence(api_client, monkeypatch, count, 
     assert api_client.post("/api/device_servo/preset", params=params).status_code == 404
 
 
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_home_expression_checks_ownership_and_reports_queue_acceptance(api_client, monkeypatch, method):
+    scene = Mock(return_value={"name": "happy", "frames": [{"ms": 250, "elements": {}}]})
+    monkeypatch.setattr(web_controller, "_pb_scene_entry_by_name", scene)
+    send = runtime.get_runtime().device_ws.send = AsyncMock(return_value=1)
+    path = "/api/device_pb_scene"
+    params = {"device_id": "device-owner", "scene": "happy"}
+    assert api_client.request(method, path, params=params).status_code == 401
+    _login(api_client, "other")
+    assert api_client.request(method, path, params=params).status_code == 403
+    scene.assert_not_called()
+    send.assert_not_awaited()
+
+    _login(api_client)
+    response = api_client.request(method, path, params=params)
+    assert response.status_code == 200
+    assert response.json()["delivered"] == 1
+    device_id, sequence = send.await_args.args
+    assert device_id == params["device_id"] and sequence.req == response.json()["req"]
+
+    send.return_value = 0
+    response = api_client.request(method, path, params=params)
+    assert response.json()["delivered"] == 0
+
+
 def test_public_rom_install_manifest_and_download(api_client):
     import hashlib
     from urllib.parse import urljoin

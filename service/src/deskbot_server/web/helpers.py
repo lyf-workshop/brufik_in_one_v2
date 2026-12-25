@@ -124,7 +124,7 @@ def _fmt_ts(ts) -> str:
 
 
 def fetch_live_device_details(*, user_id: str | None = None, timeout: float = 1.5) -> dict[str, dict]:
-    """查询 deskbot-server 内存注册表，返回 device_id -> {online, last_seen, last_sync}。
+    """查询 deskbot-server 内存注册表，返回按 device_id 索引的在线与同步状态。
 
     last_seen 为最近访问时间；last_sync 为最近同步时间（最近一次 pb_ack 确认）。
     同进程读注册表（last_seen_ts / last_pb_ack_ts 时间戳），跨进程走上游
@@ -140,10 +140,24 @@ def fetch_live_device_details(*, user_id: str | None = None, timeout: float = 1.
             continue
         ts = row.get("last_seen_ts")
         last_seen = _fmt_ts(ts) if ts else str(row.get("last_seen") or "—")
+        online = bool(row.get("online"))
+        conversation_state = row.get("conversation_state")
+        if not online:
+            conversation_state = "offline"
+        elif conversation_state not in ("connecting", "ready", "disabled", "error"):
+            conversation_state = "unknown"
+        ack = row.get("last_pb_ack")
+        receipt = None
+        if isinstance(ack, dict):
+            req, ack_type = ack.get("req"), ack.get("ack_type")
+            if isinstance(req, str) and req and isinstance(ack_type, str) and ack_type:
+                receipt = {"req": req, "ack_type": ack_type}
         out[did] = {
-            "online": bool(row.get("online")),
+            "online": online,
             "last_seen": last_seen,
             "last_sync": _fmt_ts(row.get("last_pb_ack_ts")),
+            "conversation_state": conversation_state,
+            "last_pb_ack": receipt,
         }
     return out
 

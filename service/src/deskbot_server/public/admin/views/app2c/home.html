@@ -9,19 +9,24 @@
 <div id="home">
   <div class="pagehd">
     <div>
-      <h1>[[ greeting ]]，[[ owner ]]</h1>
+      <h1>小歪控制台</h1>
       <p>[[ deviceStatus ]]</p>
     </div>
     <a v-if="showBind" class="btn ghost" href="{{ url_for('app2c.devices') }}">＋ 绑定设备</a>
   </div>
 
-  <!-- 设备主控台：表情预览与摄像头 -->
-  <div class="stage home-console">
+  <section class="stage home-console" aria-label="设备状态和画面">
     <div class="brackets"><span class="tl"></span><span class="tr"></span><span class="bl"></span><span class="br"></span></div>
     <div class="stage-hd">
       <span class="unit">[[ deviceName ]]</span>
       <span class="uid">[[ deviceId ]]</span>
     </div>
+    <dl class="home-status">
+      <div><dt>设备连接</dt><dd><span class="home-status-dot" :class="{on:online}" aria-hidden="true"></span>[[ connectionLabel ]]</dd></div>
+      <div><dt>语音服务</dt><dd>[[ conversationLabel ]]</dd></div>
+      <div><dt>最近通信（北京时间）</dt><dd>[[ lastSeen ]]</dd></div>
+      <div><dt>最近执行回执（北京时间）</dt><dd>[[ lastSync ]]</dd></div>
+    </dl>
 
     <div class="home-media">
       <!-- 表情 -->
@@ -38,15 +43,16 @@
           <img v-if="tvPower && camera.imageUrl" :src="camera.imageUrl" alt="摄像头实时画面">
           <div v-else-if="tvPower" class="home-camera-empty">
             <b>[[ camera.statusText ]]</b>
-            <small v-if="!bound">绑定并选择设备后显示实时画面</small>
-            <small v-else-if="camera.status === 'connected'">请确认机器人在线并开启了摄像头画面发送</small>
+            <small v-if="camera.status === 'connected'">等待设备上传摄像头画面</small>
           </div>
           <div v-else class="home-tv-standby">
             <span>待机</span>
             <small>打开摄像头查看画面</small>
           </div>
           <button type="button" class="tv-power" :class="{on:tvPower}" @click="toggleTvPower"
-            :aria-pressed="tvPower" :title="tvPower ? '关闭摄像头' : '打开摄像头'">
+            :disabled="!online && !tvPower" :aria-pressed="tvPower"
+            :aria-label="tvPower ? '关闭摄像头' : '打开摄像头'"
+            :title="tvPower ? '关闭摄像头' : '打开摄像头'">
             <svg viewBox="0 0 48 48" aria-hidden="true">
               <circle class="p-ring" cx="24" cy="28" r="12"/>
               <line class="p-bar" x1="24" y1="7" x2="24" y2="23"/>
@@ -56,7 +62,52 @@
       </div>
     </div>
 
-  </div>
+  </section>
+
+  <section class="home-interaction" aria-labelledby="home-interaction-title">
+    <div class="home-interaction-hd">
+      <h2 id="home-interaction-title">和小歪互动</h2>
+      <small v-if="!online">设备在线后可操作</small>
+    </div>
+    <div class="home-quick">
+      <div class="home-quick-panel">
+        <div class="home-quick-hd"><b>动作</b></div>
+        <div class="quick-presets" v-if="quick.servo.presets.length">
+          <button type="button" class="btn ghost" v-for="p in quick.servo.presets" :key="p.id"
+            @click="runQuickServoPreset(p)" :disabled="!canInteract">[[ p.label || p.id ]]</button>
+        </div>
+        <small v-else class="home-quick-note">[[ catalogLabel ]]</small>
+      </div>
+
+      <div class="home-quick-panel">
+        <div class="home-quick-hd"><b>表情</b></div>
+        <div class="home-control-row">
+          <select data-transient v-model="quick.pb.selected" aria-label="选择预置表情"
+            :disabled="!canInteract || !quick.pb.scenes.length">
+            <option value="">选择预置表情</option>
+            <option v-for="s in quick.pb.scenes" :key="s" :value="s">[[ pbSceneTitle(s) ]]</option>
+          </select>
+          <button type="button" class="btn primary" @click="sendQuickPbScene"
+            :disabled="!canInteract || !quick.pb.selected">下发表情</button>
+        </div>
+      </div>
+
+      <div class="home-quick-panel">
+        <div class="home-quick-hd"><b><label for="home-volume">扬声器音量</label></b></div>
+        <div class="home-control-row">
+          <input id="home-volume" data-transient type="range" min="0" max="100" v-model.number="volume"
+            :disabled="!canInteract || volume === null">
+          <output for="home-volume">[[ volume === null ? '—' : volume + '%' ]]</output>
+        </div>
+        <div class="home-control-row">
+          <button type="button" class="btn ghost" @click="controlVolume('get')" :disabled="!canInteract">读取音量</button>
+          <button type="button" class="btn" @click="controlVolume('set')"
+            :disabled="!canInteract || volume === null">应用音量</button>
+        </div>
+      </div>
+    </div>
+    <p v-if="quick.message" class="home-quick-msg" :class="{error:quick.error}" role="status">[[ quick.message ]]</p>
+  </section>
 
   <!-- 快捷入口：一行 5 块 -->
   <section class="home-quicknav" aria-label="快捷入口">
@@ -82,31 +133,6 @@
     </a>
   </section>
 
-  <!-- 快捷下发：（预置动作 / 预置表情） -->
-  <section class="home-quick" aria-label="快捷下发">
-    <div class="home-quick-panel">
-      <div class="home-quick-hd"><b>做个动作</b><small>仅下发预置动作</small></div>
-      <div class="quick-presets">
-        <button type="button" class="btn ghost" v-for="p in quick.servo.presets" :key="p.id || p.label"
-          @click="runQuickServoPreset(p)" :disabled="!bound || quick.servo.busy">[[ p.label || p.id ]]</button>
-      </div>
-      <small v-if="!bound" class="home-quick-note">绑定设备后可用</small>
-      <small v-else-if="!quick.servo.presets.length" class="home-quick-note">暂无预置动作</small>
-    </div>
-
-    <div class="home-quick-panel">
-      <div class="home-quick-hd"><b>换个表情</b><small>仅下发预置表情</small></div>
-      <select data-transient v-model="quick.pb.selected" :disabled="!bound || quick.pb.busy">
-        <option value="">选择预置表情</option>
-        <option v-for="s in quick.pb.scenes" :key="s" :value="s">[[ pbSceneTitle(s) ]]</option>
-      </select>
-      <button type="button" class="btn primary" @click="sendQuickPbScene"
-        :disabled="!bound || !quick.pb.selected || quick.pb.busy">下发表情</button>
-      <small v-if="!bound" class="home-quick-note">绑定设备后可用</small>
-    </div>
-
-    <p v-if="quick.msg" class="home-quick-msg" role="status">[[ quick.msg ]]</p>
-  </section>
 </div>
 <deskbot-rom-install></deskbot-rom-install>
 {% endblock %}
@@ -116,17 +142,46 @@ const { createApp } = Vue;
 createApp({
   delimiters: ['[[', ']]'],
   data(){ return {
-    greeting:'你好', owner:{{ (nav_display_name or '主人')|tojson }},
-    bound:false, showBind:false, deviceStatus:'正在读取设备状态…', deviceName:'读取中…', deviceId:'',
-    tvPower:false, // 老电视旋钮（sessionStorage 记忆）
+    status:'loading', showBind:false, device:null, deviceId:'',
+    tvPower:false,
     scenes:[], emotionMap:{},
     simScene:null, frameIndex:0,
-    quick:{servo:{presets:[],busy:false},pb:{scenes:[],selected:'',busy:false},msg:''},
-    // Use the browser origin, including its public port, even behind HTTPS termination.
+    catalogs:'idle',
+    quick:{servo:{presets:[]},pb:{scenes:[],selected:''},busy:false,message:'',error:false,pending:null},
+    volume:null,
     cameraViewWsBase: new URL('/camera_view', window.location.href).href.replace(/^http/, 'ws'),
     camera:{ws:null,status:'idle',statusText:'选择设备后显示摄像头画面',imageUrl:'',frameBytes:0},
   }; },
   computed:{
+    online(){ return this.status === 'ready' && this.device?.online === true; },
+    canInteract(){ return this.online && !this.quick.busy; },
+    deviceName(){ return this.device?.display_name || this.deviceId || '小歪'; },
+    deviceStatus(){
+      if(this.status === 'loading') return '正在读取设备状态…';
+      if(this.status === 'error') return '暂时无法读取设备状态，正在重试';
+      if(this.showBind) return '绑定第一台小歪后即可开始互动';
+      if(!this.device) return '在顶栏选择要操作的小歪';
+      return '当前设备 ' + this.deviceName;
+    },
+    connectionLabel(){
+      if(this.status === 'loading') return '读取中';
+      if(this.status === 'error') return '未知';
+      if(!this.device) return this.showBind ? '未绑定' : '未选择';
+      return this.online ? '在线' : '离线';
+    },
+    conversationLabel(){
+      if(!this.online) return '—';
+      const labels = {disabled:'已关闭', connecting:'连接中', ready:'就绪', error:'连接异常', offline:'未连接'};
+      return labels[this.device.conversation_state] || '未知';
+    },
+    lastSeen(){ return this.device?.last_seen || '—'; },
+    lastSync(){ return this.device?.last_sync || '—'; },
+    catalogLabel(){
+      if(!this.deviceId) return '选择设备后显示可用动作';
+      if(this.catalogs === 'loading') return '正在读取预置动作…';
+      if(this.catalogs === 'error') return '暂时无法读取预置动作';
+      return '暂无预置动作';
+    },
     homeFaceSvg(){
       const preview = window.DeskbotFacePreview;
       if(!preview) return '';
@@ -139,6 +194,7 @@ createApp({
     },
     cameraStateLabel(){
       if(!this.tvPower) return '待机';
+      if(!this.online) return this.connectionLabel;
       const st = this.camera.status;
       if(this.camera.imageUrl) return '实时画面';
       if(st === 'connecting' || st === 'connected') return '搜索信号';
@@ -147,8 +203,6 @@ createApp({
     },
   },
   methods:{
-    async j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } },
-    async api(u){ const r=await fetch(u,{cache:'no-store'}); return await r.json(); },
     clearHomeFrame(){
       clearTimeout(this._frameTimer);
       if(this.camera.imageUrl) URL.revokeObjectURL(this.camera.imageUrl);
@@ -165,7 +219,7 @@ createApp({
       }
       this.clearHomeFrame();
       this.camera.status = 'idle';
-      this.camera.statusText = '选择设备后显示摄像头画面';
+      this.camera.statusText = this.online ? '正在等待摄像头画面' : '设备在线后可查看画面';
     },
     toggleTvPower(){
       this.tvPower = !this.tvPower;
@@ -175,7 +229,7 @@ createApp({
     },
     openHomeCamera(attempt = 0){
       this.closeHomeCamera();
-      if(!this.tvPower || this._homeUnmounted || !this.bound || !this.deviceId) return;
+      if(!this.tvPower || this._homeUnmounted || !this.online || !this.deviceId) return;
       const url = new URL(this.cameraViewWsBase);
       url.searchParams.set('device_id', this.deviceId);
       this.camera.status = 'connecting';
@@ -227,14 +281,10 @@ createApp({
         this._frameTimer = setTimeout(waiting, 15000);
       };
     },
-    setGreeting(){
-      const h=new Date().getHours();
-      this.greeting = h<6?'凌晨好' : h<9?'早上好' : h<12?'上午好' : h<14?'中午好' : h<18?'下午好' : '晚上好';
-    },
     simBaseScene(){
       const preview = window.DeskbotFacePreview;
       if(!preview) return null;
-      if(this.simScene) return this.simScene; // 已下发表情 → 保持显示直到下次操作
+      if(this.simScene) return this.simScene;
       return preview.pickScene(this.scenes, this.emotionMap, 'idle');
     },
     previewScene(scene){
@@ -250,114 +300,143 @@ createApp({
       };
       advance();
     },
-    async quickSend(u, opts){
-      const r = await fetch(u, opts || {cache:'no-store'});
-      let d = {};
-      try{ d = await r.json(); }catch(_e){}
-      if(!r.ok || !d || d.ok === false){ throw new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); }
-      return d || {};
+    async request(path, params, options){
+      const query = new URLSearchParams({device_id:this.deviceId, ...params});
+      const response = await fetch(path + '?' + query, {cache:'no-store', ...options});
+      const data = await response.json();
+      if(!response.ok || data.ok === false) throw new Error(data.error || '请求失败');
+      return data;
     },
-    async loadQuickControls(){
-      this.quick.servo.presets = [];
-      this.quick.pb.scenes = [];
-      this.quick.pb.selected = '';
-      if(!this.bound || !this.deviceId) return;
-      const q = '?device_id=' + encodeURIComponent(this.deviceId);
-      const sc = await this.j('/api/servo_config' + q);
-      const cfg = sc.config || sc;
-      this.quick.servo.presets = Array.isArray(cfg.presets) ? cfg.presets : [];
-      const ps = await this.j('/api/device_pb_scenes' + q);
-      this.quick.pb.scenes = ps.scenes || ps.keys || [];
-      if(!this.quick.pb.selected && this.quick.pb.scenes.length){
-        const idleIdx = this.quick.pb.scenes.indexOf('idle');
-        this.quick.pb.selected = idleIdx >= 0 ? this.quick.pb.scenes[idleIdx] : this.quick.pb.scenes[0];
-      }
+    async loadCatalogs(){
+      const quick = this.quick;
+      this.catalogs = 'loading';
+      const results = await Promise.allSettled([
+        this.request('/api/servo_config'),
+        this.request('/api/device_pb_scenes'),
+        this.request('/api/face_expr_scenes'),
+        this.request('/api/emotion_expr_map'),
+      ]);
+      if(this._homeUnmounted || quick !== this.quick) return;
+      const [servo,pb,faces,emotions] = results.map(row => row.value || {});
+      const presets = (servo.config || servo).presets;
+      quick.servo.presets = Array.isArray(presets) ? presets : [];
+      quick.pb.scenes = Array.isArray(pb.scenes || pb.keys) ? (pb.scenes || pb.keys) : [];
+      this.scenes = Array.isArray(faces.config) ? faces.config : [];
+      this.emotionMap = emotions.map || {};
+      this.catalogs = results.some(row => row.status === 'rejected') ? 'error' : 'ready';
+      this._catalogRetryAt = Date.now() + 15000;
     },
     pbSceneTitle(s){
       if(!Array.isArray(this.scenes)) return s;
       const row = this.scenes.find(x => String((x && x.name) || '') === s);
       return row ? (row.title || row.name) : s;
     },
-    async runQuickServoPreset(p){
-      this.quick.msg = '';
-      if(!this.bound || !this.deviceId){ this.quick.msg = '请先绑定设备'; return; }
-      if(this.quick.servo.busy) return;
-      this.quick.servo.busy = true;
+    async runControl(operation){
+      if(!this.canInteract) return;
+      const quick = this.quick;
+      quick.busy = true;
+      quick.pending = null;
+      quick.message = '';
+      quick.error = false;
       try{
-        const params = new URLSearchParams({device_id:this.deviceId, preset_id:p.id});
-        await this.quickSend('/api/device_servo/preset?' + params, {method:'POST'});
-        if(this._homeUnmounted) return;
-        this.quick.msg = '已下发预置动作「' + (p.label || p.id) + '」';
+        const result = await operation();
+        if(this._homeUnmounted || quick !== this.quick) return;
+        if(result.scene) this.previewScene(result.scene);
+        if(Number.isInteger(result.volume)) this.volume = result.volume;
+        quick.message = result.message;
+        if(result.req){
+          quick.pending = {req:result.req, label:result.label, expires:Date.now() + 30000};
+          this.updateReceipt();
+        }
       }catch(e){
-        this.quick.msg = e.message || '下发失败';
+        if(!this._homeUnmounted && quick === this.quick){
+          quick.message = e.message || '操作失败';
+          quick.error = true;
+        }
       }finally{
-        this.quick.servo.busy = false;
+        quick.busy = false;
       }
     },
-    async sendQuickPbScene(){
-      this.quick.msg = '';
-      if(!this.bound || !this.deviceId){ this.quick.msg = '请先绑定设备'; return; }
-      if(!this.quick.pb.selected) return;
-      this.quick.pb.busy = true;
-      try{
-        await this.quickSend('/api/device_pb_scene?device_id=' + encodeURIComponent(this.deviceId)
-          + '&scene=' + encodeURIComponent(this.quick.pb.selected));
-        // 表情与设备同步：模拟显示该表情（多帧循环），直到下次下发
-        const row = Array.isArray(this.scenes) ? this.scenes.find(x => String((x && x.name) || '') === this.quick.pb.selected) : null;
-        if(this._homeUnmounted) return;
-        this.previewScene(row);
-        this.quick.msg = '已下发预置表情「' + (row ? (row.title || row.name) : this.quick.pb.selected) + '」，模拟已同步';
-      }catch(e){
-        this.quick.msg = e.message || '下发失败';
-      }finally{
-        this.quick.pb.busy = false;
+    runQuickServoPreset(preset){
+      return this.runControl(async () => {
+        const result = await this.request('/api/device_servo/preset', {preset_id:preset.id}, {method:'POST'});
+        const label = '动作「' + (preset.label || preset.id) + '」';
+        return {req:result.req, label, message:label + '已提交'};
+      });
+    },
+    sendQuickPbScene(){
+      const name = this.quick.pb.selected;
+      if(!name) return;
+      return this.runControl(async () => {
+        const result = await this.request('/api/device_pb_scene', {scene:name}, {method:'POST'});
+        if(!(result.delivered > 0)) throw new Error('设备当前无法接收表情');
+        const label = '表情「' + this.pbSceneTitle(name) + '」';
+        const scene = this.scenes.find(row => row?.name === name);
+        return {req:result.req, label, scene, message:label + '已提交'};
+      });
+    },
+    controlVolume(action){
+      return this.runControl(async () => {
+        const args = action === 'set' ? {action, value:this.volume} : {action};
+        const result = await this.request('/api/device-media/control', {}, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({tool:'rom_volume', arguments:args}),
+        });
+        if(!Number.isInteger(result.volume)) throw new Error('设备未返回音量');
+        return {volume:result.volume, message:'设备音量 ' + result.volume + '%'};
+      });
+    },
+    updateReceipt(){
+      const pending = this.quick.pending;
+      if(!pending) return;
+      const ack = this.device?.last_pb_ack;
+      const outcomes = {pb_end:'已执行', pb_cancelled:'已取消', pb_error:'执行失败'};
+      const result = ack?.req === pending.req ? outcomes[ack.ack_type] : null;
+      if(result){
+        this.quick.message = pending.label + result;
+        this.quick.error = ack.ack_type === 'pb_error';
+        this.quick.pending = null;
+      }else if(Date.now() >= pending.expires){
+        this.quick.message = pending.label + '已提交，尚未收到执行结果';
+        this.quick.pending = null;
       }
     },
     onDevicesLoaded(event){ this.updateDevice(event.detail); },
     updateDevice(dv){
-      if(!Array.isArray(dv.devices)){
-        this.deviceStatus = '设备状态未知';
-        this.deviceName = '状态未知';
-        this.showBind = false;
+      const wasOnline = this.online;
+      const previous = this.deviceId;
+      if(!Array.isArray(dv?.devices)){
+        this.status = 'error';
+        this.closeHomeCamera();
         return;
       }
-      const devices = dv.devices;
-      const previous = this.deviceId;
-      this.deviceId = dv.current_device_id || '';
-      this.bound = !!this.deviceId;
-      if(previous !== this.deviceId && this.tvPower) this.openHomeCamera();
-      const cur = devices.find(x => x.device_id === this.deviceId);
-      this.deviceName = cur ? (cur.display_name || cur.device_id) : (devices.length ? '未选择' : '未绑定');
-      this.showBind = !devices.length;
-      this.deviceStatus = cur ? this.deviceName + (cur.online ? ' · 在线' : ' · 离线')
-        : (devices.length ? '请选择要使用的小歪' : '绑定第一台小歪后即可开始互动');
-    },
-    async load(){
-      // 电视旋钮：仅记忆本标签页内的开关状态
-      try{ this.tvPower = sessionStorage.getItem('home_tv_power') === '1'; }catch(_e){ this.tvPower = false; }
-      // 设备
-      const dv = await this.j('/app/api/devices');
-      this.updateDevice(dv);
-      this.scenes = [];
-      this.emotionMap = {};
-      this.previewScene(null);
-      // 以下表情数据依赖已选当前设备
-      if(this.bound){
-        await this.loadQuickControls();
-        const q = '?device_id=' + encodeURIComponent(this.deviceId);
-        const scenes = await this.j('/api/face_expr_scenes' + q);
-        this.scenes = scenes.config || [];
-        const em = await this.j('/api/emotion_expr_map' + q);
-        this.emotionMap = em.map || {};
+      this.status = 'ready';
+      this.device = dv.devices.find(row => row.device_id === dv.current_device_id) || null;
+      this.deviceId = this.device?.device_id || '';
+      this.showBind = !dv.devices.length;
+      const changed = previous !== this.deviceId;
+      if(changed){
+        this.quick = {servo:{presets:[]}, pb:{scenes:[],selected:''}, busy:false, message:'', error:false, pending:null};
+        this.scenes = [];
+        this.emotionMap = {};
+        this.catalogs = 'idle';
+        this.previewScene(null);
       }
-      if(this._homeUnmounted) return;
-      if(this.tvPower && this.camera.status === 'idle') this.openHomeCamera();
+      if(changed || !this.online) this.volume = null;
+      if(changed || wasOnline !== this.online){
+        if(this.tvPower && this.online) this.openHomeCamera();
+        else this.closeHomeCamera();
+      }
+      if(this.deviceId && (this.catalogs === 'idle' || (this.catalogs === 'error' && Date.now() >= this._catalogRetryAt))){
+        this.loadCatalogs();
+      }
+      this.updateReceipt();
     },
   },
   mounted(){
+    try{ this.tvPower = sessionStorage.getItem('home_tv_power') === '1'; }catch(_e){}
     window.addEventListener('deskbot:devices-loaded', this.onDevicesLoaded);
-    this.setGreeting();
-    this.load();
   },
   beforeUnmount(){
     window.removeEventListener('deskbot:devices-loaded', this.onDevicesLoaded);

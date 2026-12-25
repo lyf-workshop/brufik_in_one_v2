@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -36,12 +37,15 @@ def test_fetch_live_device_details_formats_registry_ts(monkeypatch):
             "online": True,
             "last_seen_ts": ts,
             "last_pb_ack_ts": ts - 60,
+            "conversation_state": "ready",
+            "last_pb_ack": {"req": "sequence-one", "ack_type": "pb_end", "device_ms": 320},
         },
         {
             "device_id": "brfk_offline",
             "online": False,
             "last_seen_ts": 0.0,
             "last_pb_ack_ts": 0.0,
+            "conversation_state": "ready",
         },
     ]
     monkeypatch.setattr(helpers, "_fetch_registry_devices", lambda **kw: rows)
@@ -49,9 +53,30 @@ def test_fetch_live_device_details_formats_registry_ts(monkeypatch):
     assert out["brfk_online"]["online"] is True
     assert out["brfk_online"]["last_seen"] != "—"
     assert out["brfk_online"]["last_sync"] != "—"
+    assert out["brfk_online"]["conversation_state"] == "ready"
+    assert out["brfk_online"]["last_pb_ack"] == {"req": "sequence-one", "ack_type": "pb_end"}
     assert out["brfk_offline"]["online"] is False
     assert out["brfk_offline"]["last_seen"] == "—"
     assert out["brfk_offline"]["last_sync"] == "—"
+    assert out["brfk_offline"]["conversation_state"] == "offline"
+    assert out["brfk_offline"]["last_pb_ack"] is None
+
+
+@pytest.mark.parametrize(
+    "online,status,pairing,reload,expected",
+    [
+        (True, "ready", None, False, "ready"),
+        (True, "ready", object(), False, "disabled"),
+        (True, "ready", None, True, "connecting"),
+        (False, "ready", None, False, "offline"),
+    ],
+)
+def test_snapshot_conversation_state(online, status, pairing, reload, expected):
+    from deskbot_server.service.device_ws_service import DeviceWsService, _DeviceEntry
+
+    link = SimpleNamespace(status=status, pairing=pairing, reload=reload)
+    entry = _DeviceEntry(device_id="device", online=online, link=link)
+    assert DeviceWsService._snapshot_entry(entry)["conversation_state"] == expected
 
 
 def test_fetch_live_device_details_upstream_string(monkeypatch):
@@ -66,6 +91,7 @@ def test_fetch_live_device_details_upstream_string(monkeypatch):
     out = helpers.fetch_live_device_details()
     assert out["brfk_up"]["last_seen"] == "2026-08-30 10:00:00"
     assert out["brfk_up"]["last_sync"] == "—"
+    assert out["brfk_up"]["conversation_state"] == "unknown"
 
 
 def test_api_list_devices_returns_live_fields(temp_db, monkeypatch):
@@ -89,6 +115,8 @@ def test_api_list_devices_returns_live_fields(temp_db, monkeypatch):
                 "online": True,
                 "last_seen": "2026-08-30 10:00:00",
                 "last_sync": "2026-08-30 10:00:10",
+                "conversation_state": "ready",
+                "last_pb_ack": {"req": "sequence-one", "ack_type": "pb_end"},
             }
         },
     )
@@ -100,6 +128,8 @@ def test_api_list_devices_returns_live_fields(temp_db, monkeypatch):
     assert dev["online"] is True
     assert dev["last_seen"] == "2026-08-30 10:00:00"
     assert dev["last_sync"] == "2026-08-30 10:00:10"
+    assert dev["conversation_state"] == "ready"
+    assert dev["last_pb_ack"] == {"req": "sequence-one", "ack_type": "pb_end"}
     assert dev["is_current"] is False
     assert data["current_device_id"] is None
 
@@ -123,3 +153,5 @@ def test_api_list_devices_without_live_map(temp_db, monkeypatch):
     assert dev["online"] is False
     assert dev["last_seen"] == "—"
     assert dev["last_sync"] == "—"
+    assert dev["conversation_state"] == "offline"
+    assert dev["last_pb_ack"] is None

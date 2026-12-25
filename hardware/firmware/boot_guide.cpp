@@ -18,7 +18,24 @@
 #include <Arduino.h>
 #include <string.h>
 
+#ifdef DESKBOT_CHRISTMAS_GIFT
+#include <Preferences.h>
+#endif
+
 namespace {
+
+#ifdef DESKBOT_CHRISTMAS_GIFT
+constexpr uint16_t kGiftNight = 0x0865;
+constexpr uint16_t kGiftSnow = 0xA63C;
+constexpr uint16_t kGiftWarm = 0xFE8D;
+constexpr uint16_t kGiftPink = 0xFBF2;
+
+void draw_gift_caption(Adafruit_GFX* screen, const char* text, int16_t y,
+                       int16_t characters, uint8_t size, uint16_t color) {
+  const int16_t x = screen->width() / 2 - characters * 6 * size;
+  display_text_draw(screen, x, y, text, size, color);
+}
+#endif
 
 void draw_qr_modules(Adafruit_GFX* target, int16_t x0, int16_t y0, QRCode* qr, uint8_t scale,
                      uint16_t fg, uint16_t bg) {
@@ -150,6 +167,35 @@ void boot_guide_provision_show(const char* ap_ssid, const char* portal_url, int 
     return;
   }
 
+#ifdef DESKBOT_CHRISTMAS_GIFT
+  auto* card = display_guide_target_begin(false);
+  card->fillScreen(kGiftNight);
+  draw_gift_caption(card, "还有一句悄悄话", 10, 7, 2, kGiftWarm);
+  draw_gift_caption(card, "藏在下一页。", 40, 6, 1, kGiftSnow);
+
+  constexpr int16_t kScale = 4;
+  constexpr int16_t kQuietZone = 4 * kScale;
+  constexpr int16_t kQrY = 70;
+  const int16_t qr_width = qrcode.size * kScale;
+  const int16_t qr_x = (DESKBOT_DRAW_W - qr_width) / 2;
+  card->fillRect(qr_x - kQuietZone, kQrY - kQuietZone,
+                 qr_width + 2 * kQuietZone, qr_width + 2 * kQuietZone,
+                 DESKBOT_DISPLAY_COLOR_WHITE);
+  draw_qr_modules(card, qr_x, kQrY, &qrcode, kScale,
+                  DESKBOT_DISPLAY_COLOR_BLACK, DESKBOT_DISPLAY_COLOR_WHITE);
+
+  char hotspot[56];
+  snprintf(hotspot, sizeof(hotspot), "先连热点 %s", ap_ssid);
+  display_text_draw(card, 12, 205, hotspot, 1, DESKBOT_DISPLAY_COLOR_WHITE);
+  char scan_hint[40];
+  if (countdown_sec >= 0) {
+    snprintf(scan_hint, sizeof(scan_hint), "再扫码打开（剩 %d 秒）", countdown_sec);
+  } else {
+    snprintf(scan_hint, sizeof(scan_hint), "扫码或打开手机的登录提示");
+  }
+  display_text_draw(card, 12, 223, scan_hint, 1, kGiftSnow);
+  display_guide_target_end();
+#else
   Adafruit_GFX* target = display_guide_target_begin(true);
   constexpr uint8_t kBodySize = 1;
   constexpr int16_t kBodyGap = 4;
@@ -185,6 +231,7 @@ void boot_guide_provision_show(const char* ap_ssid, const char* portal_url, int 
                   DESKBOT_DISPLAY_COLOR_BLACK);
 
   display_guide_target_end();
+#endif
 }
 
 void boot_guide_wifi_connecting(const char* ssid) {
@@ -307,6 +354,74 @@ void boot_guide_show_eyes() {
   target->fillEllipse(180, 97, 11, 2, 0x07FF);
   display_guide_target_end();
 }
+
+#ifdef DESKBOT_CHRISTMAS_GIFT
+namespace {
+void draw_gift_card(uint8_t scene, uint8_t frame) {
+  auto* screen = display_guide_target_begin(false);
+  const int16_t center = screen->width() / 2;
+  screen->fillScreen(kGiftNight);
+
+  // Move the flakes along the edge and keep the words steady.
+  constexpr int16_t flakes[][2] = {
+      {15, 21}, {51, 31}, {92, 13}, {177, 21}, {231, 32}, {263, 12},
+      {23, 176}, {74, 198}, {209, 199}, {245, 171}, {263, 214},
+  };
+  for (size_t i = 0; i < sizeof(flakes) / sizeof(flakes[0]); ++i) {
+    const int16_t x = flakes[i][0];
+    const int16_t y = flakes[i][1] + (frame * (i % 2 + 1)) % 17;
+    screen->drawFastVLine(x, y - 2, 5, kGiftSnow);
+    screen->drawFastHLine(x - 2, y, 5, kGiftSnow);
+  }
+
+  // Keep the signature eyes recognizable and give them a brief blink.
+  const int16_t eye_height = frame % 16 == 3 ? 2 : 6;
+  screen->fillEllipse(center - 25, 66, 9, eye_height, 0x67FF);
+  screen->fillEllipse(center + 25, 66, 9, eye_height, 0x67FF);
+
+  if (scene == 0) {
+    draw_gift_caption(screen, "圣诞快乐！", 112, 5, 2, kGiftWarm);
+  } else if (scene == 1) {
+    draw_gift_caption(screen, "听说冬天很冷。", 112, 7, 2, DESKBOT_DISPLAY_COLOR_WHITE);
+  } else if (scene == 2) {
+    draw_gift_caption(screen, "不过想到你，", 102, 6, 2, DESKBOT_DISPLAY_COLOR_WHITE);
+    draw_gift_caption(screen, "就暖了一点。", 137, 6, 2, kGiftWarm);
+    screen->fillCircle(center - 4, 188, 5, kGiftPink);
+    screen->fillCircle(center + 4, 188, 5, kGiftPink);
+    screen->fillTriangle(center - 9, 189, center + 9, 189, center, 199, kGiftPink);
+  } else {
+    draw_gift_caption(screen, "还有一句悄悄话，", 102, 8, 2, DESKBOT_DISPLAY_COLOR_WHITE);
+    draw_gift_caption(screen, "藏在下一页。", 137, 6, 2, kGiftWarm);
+  }
+  display_guide_target_end();
+}
+}  // namespace
+
+bool boot_guide_play_christmas_gift() {
+  Preferences gift;
+  if (!gift.begin("gift_boot", false)) {
+    log_warn("[GIFT] could not open playback state");
+    return false;
+  }
+  constexpr char kSeenKey[] = "christmas_v3";
+  if (gift.getBool(kSeenKey, false)) return false;
+
+  constexpr uint8_t kSceneFrames[] = {14, 14, 22, 16};
+  log_warn("[GIFT] playback started");
+  for (uint8_t scene = 0; scene < sizeof(kSceneFrames); ++scene) {
+    for (uint8_t frame = 0; frame < kSceneFrames[scene]; ++frame) {
+      draw_gift_card(scene, frame);
+      delay(250);
+    }
+  }
+  if (!gift.putBool(kSeenKey, true)) {
+    log_warn("[GIFT] could not save playback state");
+  } else {
+    log_warn("[GIFT] playback complete");
+  }
+  return true;
+}
+#endif
 
 void boot_guide_wait_ws_ready(unsigned timeout_ms, bool voice_started) {
   phase_end();

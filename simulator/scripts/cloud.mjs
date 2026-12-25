@@ -149,7 +149,8 @@ const server = http.createServer({ requestTimeout: 10000, headersTimeout: 10000 
   if (req.headers.host !== host) return res.writeHead(403).end()
   resetShutdown()
   const key = req.url.split('?')[0]
-  if (key === (voiceMode ? '/api/voice' : '/api/cloud')) {
+  const deskbot = hub && key === '/api/deskbot/voice'
+  if (deskbot || key === (voiceMode ? '/api/voice' : '/api/cloud')) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     try {
       if (req.method !== 'POST') throw error(405, '请使用 POST。')
@@ -164,7 +165,7 @@ const server = http.createServer({ requestTimeout: 10000, headersTimeout: 10000 
         if (res.destroyed) return
         const controller = new AbortController()
         res.once('close', () => controller.abort())
-        const reply = bridge ? await bridge.handle(data, controller.signal) : await forward(data)
+        const reply = bridge ? await bridge.handle(data, controller.signal, { deskbot }) : await forward(data)
         if (!res.destroyed) res.end(JSON.stringify(reply))
       } finally { active-- }
     } catch (err) {

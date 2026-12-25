@@ -19,9 +19,50 @@ const char index_html[] PROGMEM = R"rawliteral(
     .msg{border:var(--bw) solid var(--line);border-radius:6px;background:var(--panel2);padding:8px 10px;margin-top:10px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}.msg.ok{background:#dff5df}.msg.err{background:#ffe1dc}.continue{margin-top:2px;padding-bottom:4px}#continue-boot-btn{width:100%;min-height:42px;font-size:15px}.spin{display:inline-block;width:14px;height:14px;border:3px solid rgba(0,0,0,.18);border-top-color:var(--line);border-radius:50%;animation:spin .8s linear infinite;margin-right:6px;vertical-align:-2px}.hidden{display:none}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:480px){body{padding:10px}.card{padding:12px}.device-id-row{gap:8px}.device-id-row .actions{gap:5px}.device-id-row button{padding:7px 8px}.form-grid{grid-template-columns:1fr}}
     .heading-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading-group h3{margin:0}.save-state{font-size:11px;color:var(--dim);background:var(--panel2);border-radius:4px;padding:3px 6px}.password-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}.form-actions{grid-column:1/-1;display:flex;gap:8px}.form-actions .primary{flex:1}.form-note{grid-column:1/-1;margin:0}.choice{align-items:center;gap:6px;font-size:12px;font-weight:400;margin:6px 0 0}.choice:not(.hidden){display:flex}.choice input{width:auto;margin:0;accent-color:var(--accent)}.saved-network{flex-wrap:wrap}.saved-network>span:first-child{flex:1 1 180px}.saved-network .actions{margin-left:auto}.continue>.hint{text-align:center}
   </style>
+)rawliteral"
+#ifdef DESKBOT_CHRISTMAS_GIFT
+R"rawliteral(
+  <script>
+    const simpleSetup = location.pathname !== '/settings';
+    if (simpleSetup) document.documentElement.classList.add('simple-setup');
+  </script>
+  <style>
+    .simple-setup #device-config-card,.simple-setup .wifi-saved{display:none}
+    .simple-setup:not(.setup-complete) .advanced-link{display:block;text-align:center;color:var(--dim);padding:12px}
+    .simple-setup:not(.setup-complete) .continue,.setup-complete #wifi-settings-card{display:none}
+    .simple-setup body {
+      min-height:100vh;padding:24px 16px;
+      background:radial-gradient(ellipse at 50% 0,#203650,#0b1020 65%);
+      color:#f6f1e8;
+    }
+    .simple-setup .wrap{max-width:420px}
+    .simple-setup .gift-note[hidden]{display:block}
+    .gift-note{text-align:center;padding:12px 4px 24px}
+    .gift-note h1{font-family:Georgia,"Songti SC",serif;font-size:clamp(21px,6vw,28px);color:#ffd995;line-height:1.4}
+    .gift-note p{margin:8px 0 0;color:#f6f1e8;font-size:16px;line-height:1.7}
+    .simple-setup .card {
+      --panel:#fcf8f0;--panel2:#f2eadb;--line:#bbae99;--accent:#684131;--bw:1px;
+      --shadow:none;color:var(--ink);padding:16px;border-radius:16px;
+    }
+    .simple-setup .form-grid{grid-template-columns:1fr}
+    .simple-setup button,.simple-setup input{min-height:44px;border-radius:9px;box-shadow:none}
+    .simple-setup #wifi-title{font-size:17px}
+    .simple-setup .advanced-link[hidden]{color:#e0d5c4}
+    .simple-setup .continue>button,.simple-setup .continue>.hint{display:none}
+    .simple-setup .msg.ok{color:#102719;border-color:#c5dec5}
+  </style>
+)rawliteral"
+#else
+R"rawliteral(<script>const simpleSetup = false;</script>)rawliteral"
+#endif
+R"rawliteral(
 </head>
 <body>
   <main class="wrap">
+    <header class="gift-note" hidden>
+      <h1>今天有一件事，只想和你说。</h1>
+      <p>遇见你以后，连平常的日子<br>也变得值得期待了。</p>
+    </header>
     <section class="card" id="device-config-card" aria-labelledby="device-title">
       <div class="section-title"><h1 id="device-title">设备信息</h1></div>
       <div class="device-id-row">
@@ -104,6 +145,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       <p class="hint">设备将关闭热点，并按已保存列表的顺序尝试连接。</p>
       <div id="boot-message" class="msg hidden" role="status" aria-live="polite"></div>
     </div>
+    <a class="advanced-link" href="/settings" hidden>高级设置</a>
   </main>
 
   <script>
@@ -156,7 +198,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         hidePassword();
       }
       if (!savedWifiBusy) {
-        document.getElementById('save-btn').textContent = editingWifiSsid === null ? '保存 Wi‑Fi' : '保存密码';
+        document.getElementById('save-btn').textContent = simpleSetup ? '连接' : (editingWifiSsid === null ? '保存 Wi‑Fi' : '保存密码');
       }
     }
 
@@ -313,11 +355,17 @@ const char index_html[] PROGMEM = R"rawliteral(
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: `ssid=${encodeURIComponent(ssid)}&password=${encodeURIComponent(password)}&clear_password=${clearPassword ? '1' : '0'}`
+        body: new URLSearchParams({ssid, password, clear_password: clearPassword ? '1' : '0',
+                                   connect: simpleSetup ? '1' : '0'})
       })
       .then(response => response.json())
       .then(data => {
         if (data.success) {
+          if (simpleSetup) {
+            document.documentElement.classList.add('setup-complete');
+            showContinueBootStarted();
+            return;
+          }
           const result = clearPassword ? '已设为开放网络' : (savedWifiSsids.has(ssid) && !password ? '原密码已保留' : (editing ? '新密码已保存' : 'Wi‑Fi 已保存'));
           setMessage(result + '，待继续启动后连接。', 'ok');
           document.getElementById('password-input').value = '';
@@ -750,7 +798,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       const btn = document.getElementById('continue-boot-btn');
       btn.disabled = true;
       btn.textContent = '已继续启动';
-      setBootMessage('设备正在启动，热点即将关闭，请查看设备屏幕上的连接结果。', 'ok');
+      setBootMessage(simpleSetup ? '小歪正在连 Wi‑Fi，抬头看看它吧。' :
+                     '设备正在启动，热点即将关闭，请查看设备屏幕上的连接结果。', 'ok');
     }
 
     function showContinueBootFailed(text) {
@@ -787,7 +836,12 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
 
     window.onload = function() {
-      loadDeviceConfig();
+      if (simpleSetup) {
+        document.getElementById('wifi-title').textContent = '给小歪连 Wi‑Fi';
+        document.getElementById('save-btn').textContent = '连接';
+      } else {
+        loadDeviceConfig();
+      }
       setTimeout(scanNetworks, 700);
     };
   </script>

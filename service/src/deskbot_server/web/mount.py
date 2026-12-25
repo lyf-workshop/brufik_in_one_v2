@@ -33,6 +33,7 @@ def _published_views(path, modified):
 
 class PageAssets(StaticFiles):
     async def get_response(self, path, scope):
+        path = Path(path).as_posix()
         if path.startswith("rom/") and scope["method"] in {"GET", "HEAD"}:
             return self.rom_response(path)
         name = QueryParams(scope["query_string"]).get("page") if path == "views.json" else None

@@ -542,6 +542,7 @@ async def api_scene_playbook_run(request: Request) -> JSONResponse:
     })
 
 
+@router.post("/api/device_pb_scene")
 @router.get("/api/device_pb_scene")
 @require_api_auth
 @access("user")
@@ -577,7 +578,8 @@ async def api_device_pb_scene(request: Request) -> JSONResponse:
     scene_log = str(ent.get("name") or scene_q).strip().lower()
 
     logger.info(
-        "[HTTP] GET /api/device_pb_scene peer=%s device_id=%s scene=%s req=%s frames=%d",
+        "[HTTP] %s /api/device_pb_scene peer=%s device_id=%s scene=%s req=%s frames=%d",
+        request.method,
         peer,
         dev,
         scene_log,

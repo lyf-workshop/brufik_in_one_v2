@@ -19,7 +19,7 @@ def build():
             source = re.sub(r"{%\s*with\s+(.+?)\s*%}", r"{% set \1 %}", source)
             source = re.sub(r"{%\s*endwith\s*%}", "", source)
             source = source.replace("user.created_at.strftime('%Y-%m-%d %H:%M')", "(user.created_at|displaydate)")
-            views[str(path.relative_to(root))] = source
+            views[path.relative_to(root).as_posix()] = source
     serialized = json.dumps(views, ensure_ascii=False)
     (PUBLIC / "shared/views.json").write_text(serialized, encoding="utf-8")
     # Keep the shell, runtime and the assets it installs on the same release.

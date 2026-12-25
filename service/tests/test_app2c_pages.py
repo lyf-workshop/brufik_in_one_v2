@@ -295,15 +295,15 @@ def test_2c_home_has_quick_send_panels_and_no_old_bottom_sections(temp_db):
     assert 'class="home-recent"' not in html
     assert "setupIncomplete" not in html
     assert "recentMemories" not in html
-    assert html.count('class="home-quick-panel"') == 2
+    assert html.count('class="home-quick-panel"') == 3
     assert 'class="home-quick"' in html
-    assert "做个动作" in html
-    assert "仅下发预置动作" in html
-    assert "换个表情" in html
-    assert "仅下发预置表情" in html
+    assert 'class="home-status"' in html
+    assert "最近执行回执" in html
+    assert "下发表情" in html
+    assert "扬声器音量" in html
     assert "TTS 下发" not in html
     assert "/api/device_tts" not in html
-    assert "loadQuickControls" in html
+    assert "loadCatalogs" in html
     assert "runQuickServoPreset" in html
     assert "sendQuickPbScene" in html
     assert "sendQuickTts" not in html

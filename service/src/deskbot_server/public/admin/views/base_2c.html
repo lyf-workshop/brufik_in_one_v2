@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='theme_2c.css') }}?v=20261123-navigation">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme_2c.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -122,40 +122,55 @@
   }, {signal});
   matchMedia('(max-width:900px)').addEventListener('change', () => showMenu(false), {signal});
   let generation = 0;
+  let poll;
+  let deviceListKey;
   async function loadDevices(){
+    clearTimeout(poll);
     const turn = ++generation;
     try {
-      const data = await (await fetch('/app/api/devices')).json();
+      const data = await (await fetch('/app/api/devices', {cache:'no-store'})).json();
       if(signal.aborted || turn !== generation) return;
       const current = data.devices.find(d => d.device_id === data.current_device_id);
       label.textContent = current ? (current.display_name || current.device_id) + (current.online ? ' · 在线' : ' · 离线')
                                  : (data.devices.length ? '未选择设备' : '未绑定设备');
       led.className = current?.online ? 'led' : 'led off';
-      list.replaceChildren();
-      for(const device of data.devices){
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'tb-devrow';
-        row.dataset.id = device.device_id;
-        row.textContent = (device.display_name || device.device_id) + ' · ' + (device.online ? '在线' : '离线');
-        row.title = device.device_id;
-        if(current?.device_id === device.device_id) row.setAttribute('aria-current','true');
-        row.onclick = async () => {
-          if(current?.device_id === device.device_id || await DeskbotUI.switchDevice(device.device_id)) showDevices(false);
-        };
-        list.appendChild(row);
+      const key = JSON.stringify([data.current_device_id, data.devices.map(d => [d.device_id, d.display_name, d.online])]);
+      if(deviceListKey !== key){
+        deviceListKey = key;
+        list.replaceChildren();
+        for(const device of data.devices){
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'tb-devrow';
+          row.dataset.id = device.device_id;
+          row.textContent = (device.display_name || device.device_id) + ' · ' + (device.online ? '在线' : '离线');
+          row.title = device.device_id;
+          if(current?.device_id === device.device_id) row.setAttribute('aria-current','true');
+          row.onclick = async () => {
+            if(current?.device_id === device.device_id || await DeskbotUI.switchDevice(device.device_id)) showDevices(false);
+          };
+          list.appendChild(row);
+        }
       }
       window.dispatchEvent(new CustomEvent('deskbot:devices-loaded',{detail:data}));
     } catch(error) {
       if(signal.aborted || turn !== generation) return;
       label.textContent = '设备状态未知';
       led.className = 'led off';
+      window.dispatchEvent(new CustomEvent('deskbot:devices-loaded',{detail:null}));
+    } finally {
+      if(!signal.aborted && turn === generation && !document.hidden){
+        poll = setTimeout(loadDevices, document.getElementById('home') ? 3000 : 15000);
+      }
     }
   }
   window.addEventListener('deskbot:device-changed', () => { showMenu(false); showDevices(false); loadDevices(); }, {signal});
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden) clearTimeout(poll);
+    else loadDevices();
+  }, {signal});
   loadDevices();
-  const poll = setInterval(loadDevices, 15000);
-  signal.addEventListener('abort', () => clearInterval(poll), {once:true});
+  signal.addEventListener('abort', () => clearTimeout(poll), {once:true});
 })();
 </script>
 <script>

@@ -79,6 +79,20 @@ macOS 已配好开发环境时，可以运行 `./hardware/scripts/test_local.com
 
 Arduino 3.x 的 WiFi write timeout 补丁优先改 `NetworkClient.cpp`（见 `scripts/`）。
 
+### 在 Windows 编译，通过树莓派 USB 烧录
+
+把 Deskbot v2 接到树莓派的 USB 数据口，并在 Windows 配好到树莓派的 SSH 登录。本机已通过 `raspberrypi-via-aliyun` 连通。在仓库根目录运行：
+
+```powershell
+.\hardware\flash_remote.ps1 -CoreDir D:\p -Check
+.\hardware\flash_remote.ps1 -CoreDir D:\p
+```
+
+第一条编译、传输并检查镜像校验值与串口权限。第二条写入出厂应用分区并重启控制板，适用于使用出厂应用分区启动的设备，保留 Wi-Fi 和设备配置。启用 OTA 后需要通过 USB 安装或恢复时，使用上节的完整发布包。`D:\p` 是这台 Windows 电脑上已准备好的短路径工具链目录。脚本会从 PATH 或 `.venv` 查找 PlatformIO，也可以用 `-Pio` 指定路径。
+
+默认通过 USB 标识查找控制板。连接多块板时用 `-Port /dev/serial/by-id/<设备名>` 选定一块。可以用 `-PiHost` 指定另一台树莓派，或用 `-PiPython` 指定已安装 esptool 4.11 的 Python 解释器。`-Image` 可直接使用编译好的 `firmware.bin`，`-NoReset` 则让控制板等到下次上电再运行。
+
+---
 
 ## 三、自行组装
 

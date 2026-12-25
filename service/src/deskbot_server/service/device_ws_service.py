@@ -697,6 +697,9 @@ class DeviceWsService(metaclass=SingletonMeta):
         ack = asyncio.create_task(entry.ack_queue.get())
         pending = None
         inflight = {}
+        # Opus speech uses 80 ms blocks. Allow it to fill the existing
+        # one-second budget even when network RTT exceeds four blocks.
+        max_inflight = 12 if seq.fmt == "opus" else 4
         last_idx = -1
         end_idx = None
         total_ms = 0
@@ -712,7 +715,8 @@ class DeviceWsService(metaclass=SingletonMeta):
                 if can_read:
                     ready.append(get)
                 if pending is not None and (pending.type == PbType.END or
-                                            ((not inflight or sum(inflight.values()) + pending.chunk_ms <= 1000) and len(inflight) < 4)):
+                                            ((not inflight or sum(inflight.values()) + pending.chunk_ms <= 1000)
+                                             and len(inflight) < max_inflight)):
                     block, pending = pending, None
                     if not await self._do_send_to_device(entry.device_id, block, level=seq.level,
                                                          sr=seq.sr, fmt=seq.fmt, ch=seq.ch, generation=generation):
@@ -1094,13 +1098,23 @@ class DeviceWsService(metaclass=SingletonMeta):
 
     @staticmethod
     def _snapshot_entry(entry: _DeviceEntry) -> dict:
+        conversation_state = "offline"
+        if entry.online:
+            if entry.link is None:
+                conversation_state = "unknown"
+            elif getattr(entry.link, "pairing", None):
+                conversation_state = "disabled"
+            elif entry.link.status == "ready" and getattr(entry.link, "reload", False):
+                conversation_state = "connecting"
+            else:
+                conversation_state = entry.link.status
         return {
             "device_id": entry.device_id,
             "first_seen_ts": entry.first_seen_ts,
             "last_seen_ts": entry.last_seen_ts,
             "online": entry.online,
             "conversation_provider": entry.conversation_provider,
-            "conversation_state": entry.link.status if entry.link else "offline",
+            "conversation_state": conversation_state,
             "last_status": entry.last_status,
             "event_count": entry.event_count,
             "last_pb_ack": entry.last_pb_ack,

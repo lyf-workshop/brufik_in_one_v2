@@ -30,7 +30,7 @@ const ease = (t) => t * t * (3 - 2 * t)
 
 // 将官方眼睛的半径、眨眼高度和张口幅度换算为新画风的尺寸。
 // 嘴型由半宽、嘴角弧度、上下唇间距组成。配饰分别淡入淡出，不在眉毛和图标之间插值。
-function keyPose(id, primitives) {
+export function keyPose(id, primitives) {
   const left = primitives.find((p) => p[0] === 'eye_l')
   const right = primitives.find((p) => p[0] === 'eye_r')
   const mouth = primitives.find((p) => p[0] === 'mouth')

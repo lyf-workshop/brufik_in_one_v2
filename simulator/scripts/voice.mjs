@@ -106,10 +106,12 @@ const ssh = [
 ]
 const launcher = 'sh "$HOME/.local/share/xiaowai-voice/current/scripts/run-hub.sh" '
 
-function gateway(hub) {
+function gateway(hub, { deskbot = false } = {}) {
   const script = readFileSync(file('./openclaw-voice.mjs'), 'utf8')
   const message = '腾讯云 OpenClaw 未能回复，请检查 SSH 和网关后重试。'
-  if (hub) return worker(process.execPath, ['--input-type=module', '-e', script], message, {
+  const args = ['--input-type=module', '-e', script]
+  if (deskbot) args.push('--', '--deskbot')
+  if (hub) return worker(process.execPath, args, message, {
     cwd: join(homedir(), '.local/share/pnpm/global/5/node_modules/openclaw'), remote: true, idleMs: 45000,
   })
   const command = [
@@ -230,6 +232,7 @@ export function createVoiceBridge(link) {
   const windows = link ?? localWindows()
   const backup = cloudSpeech(hub)
   const sol = gateway(hub)
+  const deskbotModel = hub ? gateway(hub, { deskbot: true }) : null
   let disconnect
   return {
     start({ warm = false } = {}) {
@@ -238,7 +241,8 @@ export function createVoiceBridge(link) {
         disconnect = registerWindows(windows)
       }
     },
-    async handle({ type, ...data }, signal) {
+    async handle({ type, ...data }, signal, { deskbot = false } = {}) {
+      const model = deskbot ? deskbotModel : sol
       if (type === 'prepare') {
         if (hub && !link.online) {
           // Overlap cold start with the microphone prompt and first utterance.
@@ -246,7 +250,7 @@ export function createVoiceBridge(link) {
         } else if (!hub) {
           windows.warm(signal)
         }
-        await sol.run(null, signal)
+        await model.run(null, signal)
         return { ready: true, preferred: hub && !link.online ? 'tencent' : 'windows' }
       }
       if (type === 'recognize' || type === 'speak') {
@@ -254,7 +258,7 @@ export function createVoiceBridge(link) {
       }
       if (type === 'chat') {
         if (hub && !link.online) backup.run('speak', null, signal).catch(() => {})
-        const { text } = await sol.run(data, signal)
+        const { text } = await model.run(data, signal)
         return { text: text.length > 400 ? text.slice(0, 399) + '…' : text }
       }
       throw failure('不支持的操作。', 400)
@@ -264,6 +268,7 @@ export function createVoiceBridge(link) {
       windows.close()
       backup.close()
       sol.close()
+      deskbotModel?.close()
     },
   }
 }
