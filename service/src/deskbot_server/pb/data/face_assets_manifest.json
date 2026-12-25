@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": "46fed0fca66f8c14",
+  "version": "8d577695e9f063ac",
   "assets": [
     {
       "id": "idle",
@@ -270,6 +270,224 @@
         120,
         250
       ]
+    },
+    {
+      "id": "love",
+      "aliases": [],
+      "frame_offset": 83,
+      "frame_count": 6,
+      "duration_ms": 1510,
+      "frame_ms": [
+        160,
+        180,
+        140,
+        180,
+        400,
+        450
+      ]
+    },
+    {
+      "id": "starry",
+      "aliases": [],
+      "frame_offset": 89,
+      "frame_count": 5,
+      "duration_ms": 1940,
+      "frame_ms": [
+        180,
+        500,
+        500,
+        240,
+        520
+      ]
+    },
+    {
+      "id": "cuddle",
+      "aliases": [],
+      "frame_offset": 94,
+      "frame_count": 5,
+      "duration_ms": 2140,
+      "frame_ms": [
+        180,
+        360,
+        740,
+        440,
+        420
+      ]
+    },
+    {
+      "id": "kiss",
+      "aliases": [],
+      "frame_offset": 99,
+      "frame_count": 6,
+      "duration_ms": 1710,
+      "frame_ms": [
+        200,
+        450,
+        360,
+        350,
+        310,
+        40
+      ]
+    },
+    {
+      "id": "please",
+      "aliases": [],
+      "frame_offset": 105,
+      "frame_count": 5,
+      "duration_ms": 1750,
+      "frame_ms": [
+        220,
+        350,
+        300,
+        300,
+        580
+      ]
+    },
+    {
+      "id": "laugh",
+      "aliases": [],
+      "frame_offset": 110,
+      "frame_count": 6,
+      "duration_ms": 1200,
+      "frame_ms": [
+        120,
+        180,
+        180,
+        160,
+        260,
+        300
+      ]
+    },
+    {
+      "id": "yummy",
+      "aliases": [],
+      "frame_offset": 116,
+      "frame_count": 6,
+      "duration_ms": 1640,
+      "frame_ms": [
+        160,
+        280,
+        510,
+        150,
+        160,
+        380
+      ]
+    },
+    {
+      "id": "cool",
+      "aliases": [],
+      "frame_offset": 122,
+      "frame_count": 5,
+      "duration_ms": 2150,
+      "frame_ms": [
+        160,
+        420,
+        190,
+        840,
+        540
+      ]
+    },
+    {
+      "id": "sing",
+      "aliases": [],
+      "frame_offset": 127,
+      "frame_count": 5,
+      "duration_ms": 1760,
+      "frame_ms": [
+        150,
+        450,
+        460,
+        300,
+        400
+      ]
+    },
+    {
+      "id": "kitty",
+      "aliases": [],
+      "frame_offset": 132,
+      "frame_count": 7,
+      "duration_ms": 1860,
+      "frame_ms": [
+        180,
+        160,
+        160,
+        420,
+        130,
+        130,
+        680
+      ]
+    },
+    {
+      "id": "pout",
+      "aliases": [],
+      "frame_offset": 139,
+      "frame_count": 6,
+      "duration_ms": 1890,
+      "frame_ms": [
+        180,
+        370,
+        550,
+        230,
+        200,
+        360
+      ]
+    },
+    {
+      "id": "sob",
+      "aliases": [],
+      "frame_offset": 145,
+      "frame_count": 5,
+      "duration_ms": 1550,
+      "frame_ms": [
+        150,
+        320,
+        280,
+        350,
+        450
+      ]
+    },
+    {
+      "id": "dizzy",
+      "aliases": [],
+      "frame_offset": 150,
+      "frame_count": 4,
+      "duration_ms": 2100,
+      "frame_ms": [
+        200,
+        720,
+        780,
+        400
+      ]
+    },
+    {
+      "id": "low_power",
+      "aliases": [],
+      "frame_offset": 154,
+      "frame_count": 5,
+      "duration_ms": 2040,
+      "frame_ms": [
+        220,
+        330,
+        550,
+        350,
+        590
+      ]
+    },
+    {
+      "id": "fired_up",
+      "aliases": [],
+      "frame_offset": 159,
+      "frame_count": 7,
+      "duration_ms": 1600,
+      "frame_ms": [
+        160,
+        220,
+        150,
+        230,
+        180,
+        290,
+        370
+      ]
     }
   ],
   "phonemes": [
@@ -281,7 +499,7 @@
         "sp",
         "silence"
       ],
-      "frame_offset": 83,
+      "frame_offset": 166,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -295,7 +513,7 @@
         "IH",
         "IX"
       ],
-      "frame_offset": 84,
+      "frame_offset": 167,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -308,7 +526,7 @@
         "EH",
         "ER"
       ],
-      "frame_offset": 85,
+      "frame_offset": 168,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -320,7 +538,7 @@
       "aliases": [
         "AO"
       ],
-      "frame_offset": 86,
+      "frame_offset": 169,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -333,7 +551,7 @@
         "UW",
         "UH"
       ],
-      "frame_offset": 87,
+      "frame_offset": 170,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -347,7 +565,7 @@
         "AE",
         "AH"
       ],
-      "frame_offset": 88,
+      "frame_offset": 171,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -357,7 +575,7 @@
     {
       "id": "v",
       "aliases": [],
-      "frame_offset": 89,
+      "frame_offset": 172,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -369,7 +587,7 @@
       "aliases": [
         "uai"
       ],
-      "frame_offset": 90,
+      "frame_offset": 173,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -382,7 +600,7 @@
       "aliases": [
         "AW"
       ],
-      "frame_offset": 92,
+      "frame_offset": 175,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -396,7 +614,7 @@
         "OW",
         "OY"
       ],
-      "frame_offset": 94,
+      "frame_offset": 177,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -409,7 +627,7 @@
       "aliases": [
         "EY"
       ],
-      "frame_offset": 96,
+      "frame_offset": 179,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -420,7 +638,7 @@
     {
       "id": "ie",
       "aliases": [],
-      "frame_offset": 98,
+      "frame_offset": 181,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -431,7 +649,7 @@
     {
       "id": "uo",
       "aliases": [],
-      "frame_offset": 100,
+      "frame_offset": 183,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -446,7 +664,7 @@
         "üan",
         "van"
       ],
-      "frame_offset": 102,
+      "frame_offset": 185,
       "frame_count": 3,
       "duration_ms": 800,
       "frame_ms": [
@@ -460,7 +678,7 @@
       "aliases": [
         "ing"
       ],
-      "frame_offset": 105,
+      "frame_offset": 188,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -471,7 +689,7 @@
     {
       "id": "iong",
       "aliases": [],
-      "frame_offset": 107,
+      "frame_offset": 190,
       "frame_count": 3,
       "duration_ms": 800,
       "frame_ms": [
@@ -485,7 +703,7 @@
       "aliases": [
         "iu"
       ],
-      "frame_offset": 110,
+      "frame_offset": 193,
       "frame_count": 3,
       "duration_ms": 800,
       "frame_ms": [
@@ -499,7 +717,7 @@
       "aliases": [
         "uang"
       ],
-      "frame_offset": 113,
+      "frame_offset": 196,
       "frame_count": 3,
       "duration_ms": 800,
       "frame_ms": [
@@ -511,7 +729,7 @@
     {
       "id": "an",
       "aliases": [],
-      "frame_offset": 116,
+      "frame_offset": 199,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -522,7 +740,7 @@
     {
       "id": "ang",
       "aliases": [],
-      "frame_offset": 118,
+      "frame_offset": 201,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -536,7 +754,7 @@
         "uen",
         "un"
       ],
-      "frame_offset": 120,
+      "frame_offset": 203,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -547,7 +765,7 @@
     {
       "id": "eng",
       "aliases": [],
-      "frame_offset": 122,
+      "frame_offset": 205,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -558,7 +776,7 @@
     {
       "id": "ong",
       "aliases": [],
-      "frame_offset": 124,
+      "frame_offset": 207,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -569,7 +787,7 @@
     {
       "id": "er",
       "aliases": [],
-      "frame_offset": 126,
+      "frame_offset": 209,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -581,7 +799,7 @@
       "aliases": [
         "üe"
       ],
-      "frame_offset": 127,
+      "frame_offset": 210,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -594,7 +812,7 @@
       "aliases": [
         "ün"
       ],
-      "frame_offset": 129,
+      "frame_offset": 212,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -607,7 +825,7 @@
       "aliases": [
         "uei"
       ],
-      "frame_offset": 131,
+      "frame_offset": 214,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -618,7 +836,7 @@
     {
       "id": "iao",
       "aliases": [],
-      "frame_offset": 133,
+      "frame_offset": 216,
       "frame_count": 3,
       "duration_ms": 800,
       "frame_ms": [
@@ -630,7 +848,7 @@
     {
       "id": "ia",
       "aliases": [],
-      "frame_offset": 136,
+      "frame_offset": 219,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -641,7 +859,7 @@
     {
       "id": "ua",
       "aliases": [],
-      "frame_offset": 138,
+      "frame_offset": 221,
       "frame_count": 2,
       "duration_ms": 800,
       "frame_ms": [
@@ -658,7 +876,7 @@
         "P",
         "M"
       ],
-      "frame_offset": 140,
+      "frame_offset": 223,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -671,7 +889,7 @@
         "F",
         "V"
       ],
-      "frame_offset": 141,
+      "frame_offset": 224,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -685,7 +903,7 @@
         "D",
         "T"
       ],
-      "frame_offset": 142,
+      "frame_offset": 225,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -699,7 +917,7 @@
         "ng",
         "NG"
       ],
-      "frame_offset": 143,
+      "frame_offset": 226,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -711,7 +929,7 @@
       "aliases": [
         "L"
       ],
-      "frame_offset": 144,
+      "frame_offset": 227,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -725,7 +943,7 @@
         "G",
         "K"
       ],
-      "frame_offset": 145,
+      "frame_offset": 228,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -738,7 +956,7 @@
         "H",
         "HH"
       ],
-      "frame_offset": 146,
+      "frame_offset": 229,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -753,7 +971,7 @@
         "JH",
         "CH"
       ],
-      "frame_offset": 147,
+      "frame_offset": 230,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -769,7 +987,7 @@
         "ZH",
         "SH"
       ],
-      "frame_offset": 148,
+      "frame_offset": 231,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -784,7 +1002,7 @@
         "S",
         "Z"
       ],
-      "frame_offset": 149,
+      "frame_offset": 232,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -796,7 +1014,7 @@
       "aliases": [
         "W"
       ],
-      "frame_offset": 150,
+      "frame_offset": 233,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -808,7 +1026,7 @@
       "aliases": [
         "Y"
       ],
-      "frame_offset": 151,
+      "frame_offset": 234,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -820,7 +1038,7 @@
       "aliases": [
         "DH"
       ],
-      "frame_offset": 152,
+      "frame_offset": 235,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
@@ -830,7 +1048,7 @@
     {
       "id": "R",
       "aliases": [],
-      "frame_offset": 153,
+      "frame_offset": 236,
       "frame_count": 1,
       "duration_ms": 800,
       "frame_ms": [
