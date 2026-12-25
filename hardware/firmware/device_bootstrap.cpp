@@ -37,6 +37,11 @@ const char* s_source="compiled";
 const char* s_result="pending";
 int s_active_slot=-1;
 constexpr const char* kSlots[]={"/face0.bin","/face1.bin"};
+#ifdef DESKBOT_GIFT_EMBEDDED_FACES
+constexpr bool kUseRemoteFacePack=false;
+#else
+constexpr bool kUseRemoteFacePack=true;
+#endif
 
 String sha256(const uint8_t* bytes,size_t n) {
   uint8_t hash[32];mbedtls_sha256(bytes,n,hash,0);char hex[65];
@@ -161,7 +166,7 @@ void sync_once() {
   }
   // Scope durable resources to the exact configured discovery endpoint.
   s_origin=configured;
-  Preferences prefs;const bool store=!device_reset_pending() && prefs.begin("face_packs",false);
+  Preferences prefs;const bool store=kUseRemoteFacePack && !device_reset_pending() && prefs.begin("face_packs",false);
   FaceCacheStore cache{prefs};
   int active=store?face_cache_policy::recover(cache,prefs.getUChar("slot",0)):-1;
   if (active>=0) {
@@ -197,6 +202,7 @@ void sync_once() {
   sync_clock_if_needed(s_stream_url.startsWith("wss://") ||
       s_camera_url.startsWith("wss://") || String(discovered.package.endpoint).startsWith("https://"));
   if (device_reset_pending()) {s_camera_enabled=false;s_result="reset_pending";return;}
+  if (!kUseRemoteFacePack) {s_result="embedded";return;}
   if (result==bootstrap_config::Result::invalid_manifest) {s_result="invalid_manifest";if(store)prefs.end();return;}
   const auto& pack=discovered.package;
   const char* version=pack.version;

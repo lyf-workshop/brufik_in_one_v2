@@ -22,9 +22,9 @@ namespace {
 
 constexpr int kDmaBufCount = 3;
 constexpr int kDmaBufLen = audio_lipsync::kBlockFrames;
-// Keep decoded PCM ahead of the I2S DMA. Four blocks left only about 70 ms of
-// headroom and produced audible gaps when Wi-Fi delivery and Opus decoding
-// briefly contended for the speaker task.
+// Keep decoded PCM ahead of the I2S DMA. Four 160-frame blocks are only about
+// 40 ms at 16 kHz, which left little headroom when Wi-Fi delivery and Opus
+// decoding briefly contended for the speaker task.
 constexpr int kOutputQueueDepth = 16;
 /** opus_decode 栈开销与 mic 端 encode 同量级；8KB 会触发 stack canary。 */
 constexpr uint32_t kSpeakerTaskStack = 28 * 1024;
