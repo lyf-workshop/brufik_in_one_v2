@@ -55,14 +55,15 @@ void setup() {
   boot_guide_show_eyes();
   Serial.flush();
 #ifdef DESKBOT_CHRISTMAS_GIFT
-  if (!boot_guide_play_christmas_gift())
-#endif
+  if (!boot_guide_play_christmas_gift()) boot_guide_play_regular_startup();
+#else
   {
     /* USB CDC 在 ESP32-S3 上 !Serial 永远为 false，用固定 delay 等待监视器连接。
      * 3s 足够 Linux/macOS 完成 USB CDC 枚举并让 flash_rom.sh 启动监视器。
      * 独立运行（无 USB）时同样只多等 3s，不影响正常功能。 */
     delay(3000);
   }
+#endif
   Serial.printf("DESKBOT_BOOT version=%s reset_reason=%d\n", VERSION, (int)esp_reset_reason());
   if (!identity_ready) log_error("[BOOT] device key unavailable");
   log_set_level(LOG_LEVEL_WARN);

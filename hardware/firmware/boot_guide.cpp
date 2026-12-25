@@ -347,15 +347,27 @@ void boot_guide_server_result(bool ok, const char* detail) {
   phase_draw_lines(ok ? "云服务器已连接" : "云服务器连接失败", detail, nullptr, nullptr);
 }
 
-void boot_guide_show_eyes() {
+static void draw_boot_eyes(int16_t height) {
   Adafruit_GFX* target = display_guide_target_begin(true);
-  // 与内置 wake 首帧的双眼位置、半径和颜色一致。
-  target->fillEllipse(104, 97, 11, 2, 0x07FF);
-  target->fillEllipse(180, 97, 11, 2, 0x07FF);
+  target->fillEllipse(104, 97, 11, height, 0x07FF);
+  target->fillEllipse(180, 97, 11, height, 0x07FF);
   display_guide_target_end();
 }
 
+void boot_guide_show_eyes() { draw_boot_eyes(2); }
+
 #ifdef DESKBOT_CHRISTMAS_GIFT
+void boot_guide_play_regular_startup() {
+  // The panel is still owned by setup. Open the eyes, blink once, then connect.
+  constexpr int16_t heights[] = {2, 5, 10, 14, 10, 2, 14};
+  constexpr uint16_t holds_ms[] = {75, 55, 55, 200, 45, 65, 125};
+  for (size_t i = 0; i < sizeof(heights) / sizeof(heights[0]); ++i) {
+    draw_boot_eyes(heights[i]);
+    delay(holds_ms[i]);
+  }
+  log_warn("[BOOT_UI] regular startup complete");
+}
+
 namespace {
 void draw_gift_card(uint8_t scene, uint8_t frame) {
   auto* screen = display_guide_target_begin(false);
@@ -405,12 +417,31 @@ void draw_gift_card(uint8_t scene, uint8_t frame) {
 
 bool boot_guide_play_christmas_gift() {
   Preferences gift;
-  if (!gift.begin("gift_boot", false)) {
-    log_warn("[GIFT] could not open playback state");
+  // Keep the original namespace so upgrades preserve christmas_v3/v4 state.
+  // Fall back to the identity namespace when a fresh NVS has no free namespace.
+  bool legacy_namespace = gift.begin("gift_boot", false);
+  if (!legacy_namespace) {
+    Preferences legacy_read;
+    if (legacy_read.begin("gift_boot", true)) {
+      const bool already_seen = legacy_read.getBool("card_seen", false) ||
+                                legacy_read.getBool("christmas_v4", false) ||
+                                legacy_read.getBool("christmas_v3", false);
+      legacy_read.end();
+      if (already_seen) return false;
+    }
+    if (!gift.begin("deskbot_key", false)) {
+      log_warn("[GIFT] could not open playback state");
+      return false;
+    }
+  }
+  const char* kSeenKey = legacy_namespace ? "card_seen" : "gift_card_seen";
+  if (gift.getBool(kSeenKey, false)) return false;
+  // Older firmware stored one key per revision. Keep already-viewed cards seen.
+  if (legacy_namespace && (gift.getBool("christmas_v4", false) ||
+                           gift.getBool("christmas_v3", false))) {
+    if (!gift.putBool(kSeenKey, true)) log_warn("[GIFT] could not migrate playback state");
     return false;
   }
-  constexpr char kSeenKey[] = "christmas_v4";
-  if (gift.getBool(kSeenKey, false)) return false;
 
   constexpr uint8_t kSceneFrames[] = {14, 14, 22, 16, 20};
   log_warn("[GIFT] playback started");

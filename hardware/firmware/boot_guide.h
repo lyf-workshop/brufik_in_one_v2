@@ -24,6 +24,7 @@ void boot_guide_show_eyes();
 #ifdef DESKBOT_CHRISTMAS_GIFT
 /** Plays the card while setup owns the screen, and remembers a completed viewing. */
 bool boot_guide_play_christmas_gift();
+void boot_guide_play_regular_startup();
 #endif
 
 /** Setup owns the screen until the display task starts. */

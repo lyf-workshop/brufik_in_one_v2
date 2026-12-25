@@ -1,4 +1,6 @@
 #include "ws_transport.h"
+#include "camera_tls_memory.h"
+#include "camera_ws_transport.h"
 #include "device_identity.h"
 #include "media_wire.h"
 #include "device_bootstrap.h"
@@ -171,6 +173,7 @@ static bool accept_control(uint8_t* payload, size_t length) {
 }
 
 static void task_loop_ws_transport(void* /*arg*/) {
+  stream_tls_register_task();
   for (;;) {
     if (s_disconnect_requested.exchange(false, std::memory_order_acq_rel)) {
       ws_client.disconnect();
@@ -186,8 +189,8 @@ static void task_loop_ws_transport(void* /*arg*/) {
       pb_runtime_set_idle(IdleMode::full, false);
     }
     const bool sent = ws_transport_drain_tx();
-    /* 空闲让出 CPU，避免同核饿死 WiFi/其它任务；有 TX 或建连中则只 yield。 */
-    if (sent || ws_transport_state() == WsState::kConnecting) {
+    /* 只在有 TX 进展时继续排空队列。建连等待期间让摄像头任务运行。 */
+    if (sent) {
       taskYIELD();
     } else {
       vTaskDelay(pdMS_TO_TICKS(2));
@@ -363,7 +366,10 @@ bool ws_transport_send(const uint8_t* data, size_t len) {
   if (!data || len == 0) {
     return false;
   }
-  if (ws_client.sendBIN(data, len)) {
+  stream_tls_begin_frame(1500);
+  const bool sent = ws_client.sendBIN(data, len);
+  stream_tls_end_frame();
+  if (sent) {
     return true;
   }
   ws_state.store(static_cast<int>(WsState::kDisconnected), std::memory_order_release);
@@ -457,10 +463,13 @@ bool ws_transport_drain_tx(void) {
 }
 
 void ws_transport_print_status() {
-  Serial.printf("DESKBOT_LINK version=%s uptime=%lu session=%lu ready=%u mic=%u sent=%lu\n",
+  Serial.printf("DESKBOT_LINK version=%s uptime=%lu session=%lu ready=%u mic=%u sent=%lu "
+                "camera_ms=%lu camera_ready=%u camera_interval=%lu rssi=%ld\n",
                 VERSION, (unsigned long)millis(), (unsigned long)s_ws_session.load(),
                 (unsigned)ws_transport_ready(), (unsigned)(s_mic.load() != 0),
-                (unsigned long)s_audio_sent.load());
+                (unsigned long)s_audio_sent.load(), (unsigned long)s_camera_ms.load(),
+                (unsigned)camera_ws_transport_ready(), (unsigned long)camera_ws_capture_interval_ms(),
+                (long)WiFi.RSSI());
 }
 
 bool ws_transport_enqueue_ack(const JsonDocument& ack) {

@@ -31,6 +31,7 @@ WsProto s_target;
 String s_path;
 std::atomic<LinkState> s_state{LinkState::kDown};
 std::atomic<bool> s_disconnect_requested{false};
+std::atomic<bool> s_reconnect_requested{false};
 std::atomic<uint32_t> s_overwrites{0};
 std::atomic<uint8_t> s_rate_level{0};
 portMUX_TYPE s_latest_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -48,7 +49,8 @@ uint8_t s_fail_count = 0;
 constexpr uint32_t kIntervalsMs[] = {500, 1000, 2000, 4000};
 constexpr uint8_t kMaxRateLevel = sizeof(kIntervalsMs) / sizeof(kIntervalsMs[0]) - 1;
 constexpr uint32_t kReconnectMinMs = 500;
-constexpr uint32_t kReconnectMaxMs = 60000;
+constexpr uint32_t kReconnectMaxMs = 8000;
+constexpr uint32_t kFrameWriteTimeoutMs = 1500;
 constexpr uint32_t kTaskStack = 16 * 1024;
 constexpr UBaseType_t kTaskPrio = 3;
 
@@ -89,15 +91,14 @@ void adapt_rate(bool ok, uint32_t send_ms, uint32_t& seen_overwrites, uint32_t& 
   const bool overwritten = overwrites != seen_overwrites;
   seen_overwrites = overwrites;
   const uint8_t level = s_rate_level.load(std::memory_order_relaxed);
-  const uint32_t interval = kIntervalsMs[level];
-  const bool heap_low = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < 12 * 1024;
-  const bool congested = !ok || overwritten || heap_low || send_ms * 10u >= interval * 7u;
+  const uint32_t interval = camera_ws_capture_interval_ms();
+  if (!interval) return;
+  const bool congested = !ok || overwritten || send_ms * 10u >= interval * 7u;
 
   if (congested) {
     const uint8_t step = (!ok || send_ms >= interval * 2u) ? 2 : 1;
     const char* reason = !ok          ? "send_fail"
                          : overwritten ? "latest_overwrite"
-                         : heap_low    ? "internal_heap_low"
                                        : "slow_send";
     set_rate_level(level + step, reason, send_ms);
     good_sends = 0;
@@ -105,12 +106,12 @@ void adapt_rate(bool ok, uint32_t send_ms, uint32_t& seen_overwrites, uint32_t& 
     return;
   }
 
-  if (level > 0 && ewma_ms * 4u < interval && ++good_sends >= 24 &&
-      millis() - last_change_ms >= 15000u) {
+  if (level > 0 && ewma_ms * 5u < interval * 2u && ++good_sends >= 3 &&
+      millis() - last_change_ms >= 3000u) {
     set_rate_level(level - 1, "stable", send_ms);
     good_sends = 0;
     last_change_ms = millis();
-  } else if (ewma_ms * 4u >= interval) {
+  } else if (ewma_ms * 5u >= interval * 2u) {
     good_sends = 0;
   }
 }
@@ -168,7 +169,7 @@ void ensure_connected() {
            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 }
 
-void task_loop(void*) {
+void task_loop_camera_ws_transport(void*) {
   camera_tls_register_task();
   uint32_t seen_overwrites = 0;
   uint32_t ewma_ms = 0;
@@ -177,10 +178,16 @@ void task_loop(void*) {
   uint32_t sent_frames = 0;
 
   for (;;) {
-    if (s_disconnect_requested.exchange(false, std::memory_order_acq_rel)) {
+    const bool reconnect = s_reconnect_requested.exchange(false, std::memory_order_acq_rel);
+    if (s_disconnect_requested.exchange(false, std::memory_order_acq_rel) || reconnect) {
       s_client.disconnect();
       s_state.store(LinkState::kDown, std::memory_order_release);
+      s_connect_started_ms = 0;
       clear_latest();
+      if (reconnect) {
+        s_last_attempt_ms = 0;
+        s_fail_count = 0;
+      }
     }
     if (!ws_transport_camera_ms()) {
       if (s_state.load() != LinkState::kDown) {
@@ -208,19 +215,23 @@ void task_loop(void*) {
     }
 
     const uint32_t started = millis();
+    camera_tls_begin_frame(kFrameWriteTimeoutMs);
     const bool ok = s_client.sendBIN(frame.data, frame.len);
+    camera_tls_end_frame();
     const uint32_t send_ms = millis() - started;
     free(frame.data);
     if (ok) ++sent_frames;
     if (!ok || s_first_frame || sent_frames % 10 == 0) {
       const auto stats = camera_tls_take_stats();
-      log_warn("[CAMERA_WS] frames_ok=%u tls_max_write=%u dma_min_block=%u dma_waits=%u",
+      log_warn("[CAMERA_WS] frames_ok=%u tls_max_write=%u dma_min_block=%u dma_waits=%u timeout=%u",
                (unsigned)sent_frames, (unsigned)stats.max_write,
                stats.min_dma_block == SIZE_MAX ? 0u : (unsigned)stats.min_dma_block,
-               stats.waits);
+               stats.waits, (unsigned)stats.timed_out);
     }
     if (ok && s_first_frame) {
       s_first_frame = false;
+      s_last_attempt_ms = 0;
+      s_fail_count = 0;
       log_warn("[CAMERA_WS] first frame sent bytes=%u", (unsigned)frame.len);
     }
     adapt_rate(ok, send_ms, seen_overwrites, ewma_ms, good_sends, last_change_ms);
@@ -228,6 +239,7 @@ void task_loop(void*) {
       s_client.disconnect();
       s_state.store(LinkState::kDown, std::memory_order_release);
       s_connect_started_ms = 0;
+      s_last_attempt_ms = millis();
     }
     if (!ok || send_ms >= 250u) {
       log_warn("[CAMERA_WS] sent=%u len=%u send_ms=%u interval=%u pending_overwrites=%u",
@@ -258,14 +270,13 @@ bool setup_camera_ws_transport() {
       if (strcmp(doc["type"] | "", "ready")) { s_disconnect_requested = true; return; }
       s_state.store(LinkState::kUp, std::memory_order_release);
       s_connect_started_ms = 0;
-      s_last_attempt_ms = 0;
-      s_fail_count = 0;
       s_first_frame = true;
       log_warn("[CAMERA_WS] connected tls_psram_allocated=%u",
                (unsigned)(camera_tls_external_bytes() - s_tls_start_bytes));
     } else if (type == WStype_DISCONNECTED) {
       s_state.store(LinkState::kDown, std::memory_order_release);
       s_connect_started_ms = 0;
+      s_last_attempt_ms = millis();
       log_warn("[CAMERA_WS] disconnected");
     }
   });
@@ -277,7 +288,7 @@ bool task_setup_camera_ws_transport() {
   if (!s_setup_ok || s_task) {
     return s_setup_ok;
   }
-  const BaseType_t rc = utils_task_create_pinned(task_loop, "camera_ws", kTaskStack, nullptr,
+  const BaseType_t rc = utils_task_create_pinned(task_loop_camera_ws_transport, "camera_ws", kTaskStack, nullptr,
                                                  kTaskPrio, &s_task, APP_CPU_NUM);
   if (rc != pdPASS) {
     s_task = nullptr;
@@ -300,8 +311,7 @@ void camera_ws_transport_on_link_down() {
 }
 
 void camera_ws_transport_on_link_up() {
-  s_state.store(LinkState::kDown, std::memory_order_release);
-  s_last_attempt_ms = 0;
+  s_reconnect_requested.store(true, std::memory_order_release);
   if (s_task) {
     xTaskNotifyGive(s_task);
   }
