@@ -22,6 +22,10 @@ namespace {
 
 constexpr int kDmaBufCount = 3;
 constexpr int kDmaBufLen = audio_lipsync::kBlockFrames;
+// Keep decoded PCM ahead of the I2S DMA. Four blocks left only about 70 ms of
+// headroom and produced audible gaps when Wi-Fi delivery and Opus decoding
+// briefly contended for the speaker task.
+constexpr int kOutputQueueDepth = 16;
 /** opus_decode 栈开销与 mic 端 encode 同量级；8KB 会触发 stack canary。 */
 constexpr uint32_t kSpeakerTaskStack = 28 * 1024;
 
@@ -573,7 +577,7 @@ void setup_speaker() {
     pinMode(MAX98357_SD, OUTPUT);
     digitalWrite(MAX98357_SD, HIGH);
   }
-  if (!s_output_queue) s_output_queue = xQueueCreate(4, sizeof(OutputBlock));
+  if (!s_output_queue) s_output_queue = xQueueCreate(kOutputQueueDepth, sizeof(OutputBlock));
   if (!s_mouth_queue) s_mouth_queue = xQueueCreate(1, sizeof(audio_lipsync::Frame));
   if (!s_output_queue || !s_mouth_queue) {
     log_error("[SPEAKER] output queue allocation failed"); return;

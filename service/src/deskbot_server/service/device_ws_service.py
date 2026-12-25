@@ -460,8 +460,11 @@ class DeviceWsService(metaclass=SingletonMeta):
             if entry is None or entry.stopped or entry.ws is None:
                 return None
             entry.speech_epoch += 1
+            # Keep roughly one second of 80 ms Opus blocks available to the
+            # sender. A four-block queue could starve the device while the
+            # producer was synthesizing the next phrase.
             seq = PbSeq(req=req[:36], sr=sr, fmt="opus" if fmt == "opus" else "s16le", level=level, epoch=entry.speech_epoch,
-                        source=asyncio.Queue(maxsize=4))
+                        source=asyncio.Queue(maxsize=12))
             if not self._enqueue(entry, seq):
                 raise RuntimeError("speech stream not accepted")
             entry.event.set()
