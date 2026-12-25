@@ -62,6 +62,7 @@ R"rawliteral(
     <header class="gift-note" hidden>
       <h1>今天有一件事，只想和你说。</h1>
       <p>遇见你以后，连平常的日子<br>也变得值得期待了。</p>
+      <p>连好 Wi‑Fi 后，轻声叫一声“小歪”。</p>
     </header>
     <section class="card" id="device-config-card" aria-labelledby="device-title">
       <div class="section-title"><h1 id="device-title">设备信息</h1></div>

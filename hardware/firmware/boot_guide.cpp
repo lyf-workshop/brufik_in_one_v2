@@ -189,9 +189,9 @@ void boot_guide_provision_show(const char* ap_ssid, const char* portal_url, int 
   display_text_draw(card, 12, 205, hotspot, 1, DESKBOT_DISPLAY_COLOR_WHITE);
   char scan_hint[40];
   if (countdown_sec >= 0) {
-    snprintf(scan_hint, sizeof(scan_hint), "再扫码打开（剩 %d 秒）", countdown_sec);
+    snprintf(scan_hint, sizeof(scan_hint), "扫码后轻声叫小歪（剩 %d 秒）", countdown_sec);
   } else {
-    snprintf(scan_hint, sizeof(scan_hint), "扫码或打开手机的登录提示");
+    snprintf(scan_hint, sizeof(scan_hint), "扫码后轻声叫小歪");
   }
   display_text_draw(card, 12, 223, scan_hint, 1, kGiftSnow);
   display_guide_target_end();
@@ -389,9 +389,15 @@ void draw_gift_card(uint8_t scene, uint8_t frame) {
     screen->fillCircle(center - 4, 188, 5, kGiftPink);
     screen->fillCircle(center + 4, 188, 5, kGiftPink);
     screen->fillTriangle(center - 9, 189, center + 9, 189, center, 199, kGiftPink);
-  } else {
+  } else if (scene == 3) {
     draw_gift_caption(screen, "还有一句悄悄话，", 102, 8, 2, DESKBOT_DISPLAY_COLOR_WHITE);
     draw_gift_caption(screen, "藏在下一页。", 137, 6, 2, kGiftWarm);
+  } else {
+    draw_gift_caption(screen, "想和我说话，", 102, 6, 2, DESKBOT_DISPLAY_COLOR_WHITE);
+    draw_gift_caption(screen, "轻声叫：小歪", 137, 6, 2, kGiftWarm);
+    screen->fillCircle(center - 4, 188, 5, kGiftPink);
+    screen->fillCircle(center + 4, 188, 5, kGiftPink);
+    screen->fillTriangle(center - 9, 189, center + 9, 189, center, 199, kGiftPink);
   }
   display_guide_target_end();
 }
@@ -403,10 +409,10 @@ bool boot_guide_play_christmas_gift() {
     log_warn("[GIFT] could not open playback state");
     return false;
   }
-  constexpr char kSeenKey[] = "christmas_v3";
+  constexpr char kSeenKey[] = "christmas_v4";
   if (gift.getBool(kSeenKey, false)) return false;
 
-  constexpr uint8_t kSceneFrames[] = {14, 14, 22, 16};
+  constexpr uint8_t kSceneFrames[] = {14, 14, 22, 16, 20};
   log_warn("[GIFT] playback started");
   for (uint8_t scene = 0; scene < sizeof(kSceneFrames); ++scene) {
     for (uint8_t frame = 0; frame < kSceneFrames[scene]; ++frame) {
