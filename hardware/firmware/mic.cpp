@@ -26,6 +26,10 @@ constexpr size_t kUplinkBatchMaxBin = kUplinkBatchFrames * kRawPreviewFrameSampl
 constexpr int kOpusSr = SAMPLE_RATE;
 constexpr int kOpusChannels = 1;
 constexpr uint32_t kMicTaskStack = 28 * 1024; /* opus_encode alloca；complexity=0 仍建议 ≥32–40KB */
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+constexpr size_t kLocalVadPrerollFrames = 12;  // 240 ms of processed PCM.
+constexpr uint32_t kLocalVadTailMs = 1200;
+#endif
 /* Arduino 3.x：legacy driver/i2s.h PDM 在 IDF5 上常读到 0 字节；改走 ESP_I2S。 */
 I2SClass s_i2s(I2S_NUM_0);
 
@@ -57,6 +61,14 @@ size_t s_batch_bin_len = 0;
 uint8_t s_batch_count = 0;
 
 OpusEncoder* s_opus_encoder = nullptr;
+
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+int16_t* s_local_vad_preroll = nullptr;
+size_t s_local_vad_preroll_pos = 0;
+size_t s_local_vad_preroll_count = 0;
+bool s_local_vad_open = false;
+uint32_t s_local_vad_hold_until_ms = 0;
+#endif
 
 int16_t s_hpf_prev_in = 0;
 float s_hpf_prev_out = 0.0f;
@@ -92,6 +104,17 @@ bool setup_mic() {
   }
   opus_encoder_ctl(s_opus_encoder, OPUS_SET_COMPLEXITY(0));
   opus_encoder_ctl(s_opus_encoder, OPUS_SET_BITRATE(24000));
+
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+  s_local_vad_preroll = static_cast<int16_t*>(heap_caps_calloc(
+      kLocalVadPrerollFrames * kMicFrameSamples, sizeof(int16_t),
+      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (s_local_vad_preroll) {
+    log_info("[MIC_GATE] enabled preroll_ms=240 tail_ms=%u", (unsigned)kLocalVadTailMs);
+  } else {
+    log_warn("[MIC_GATE] preroll allocation failed; using continuous uplink");
+  }
+#endif
 
   log_info("[MIC] setup ok ESP_I2S PDM CLK=%d DATA=%d %uHz opus_encoder ready", (int)PDM_MIC_CLK,
            (int)PDM_MIC_DATA, (unsigned)SAMPLE_RATE);
@@ -174,6 +197,70 @@ void send_to_ws(const int16_t* pcm, const int16_t* raw_pcm, uint32_t mic) {
   }
 }
 
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+void local_vad_reset() {
+  s_local_vad_preroll_pos = 0;
+  s_local_vad_preroll_count = 0;
+  s_local_vad_open = false;
+  s_local_vad_hold_until_ms = 0;
+}
+
+void local_vad_store(const int16_t* pcm) {
+  if (!s_local_vad_preroll || !pcm) {
+    return;
+  }
+  memcpy(s_local_vad_preroll + s_local_vad_preroll_pos * kMicFrameSamples,
+         pcm, kMicFrameSamples * sizeof(int16_t));
+  s_local_vad_preroll_pos = (s_local_vad_preroll_pos + 1) % kLocalVadPrerollFrames;
+  if (s_local_vad_preroll_count < kLocalVadPrerollFrames) {
+    ++s_local_vad_preroll_count;
+  }
+}
+
+void local_vad_flush_preroll(uint32_t mic) {
+  if (!s_local_vad_preroll || !s_local_vad_preroll_count || !mic) {
+    return;
+  }
+  const size_t first = (s_local_vad_preroll_pos + kLocalVadPrerollFrames -
+                        s_local_vad_preroll_count) % kLocalVadPrerollFrames;
+  for (size_t i = 0; i < s_local_vad_preroll_count; ++i) {
+    const size_t index = (first + i) % kLocalVadPrerollFrames;
+    const int16_t* frame = s_local_vad_preroll + index * kMicFrameSamples;
+    send_to_ws(frame, frame, mic);
+  }
+  s_local_vad_preroll_count = 0;
+}
+
+bool local_vad_should_send(const int16_t* pcm, uint32_t mic, uint32_t now) {
+  if (!s_local_vad_preroll || !audio_frontend_ready() ||
+      !audio_frontend_output_healthy()) {
+    return true;
+  }
+  local_vad_store(pcm);
+  if (audio_frontend_speech_active()) {
+    s_local_vad_hold_until_ms = now + kLocalVadTailMs;
+    if (!s_local_vad_open) {
+      s_local_vad_open = true;
+      log_info("[MIC_GATE] open preroll_frames=%u", (unsigned)s_local_vad_preroll_count);
+      local_vad_flush_preroll(mic);
+      return false;  // The current frame was included in the pre-roll flush.
+    }
+    return true;
+  }
+  if (s_local_vad_open && static_cast<int32_t>(now - s_local_vad_hold_until_ms) < 0) {
+    return true;
+  }
+  if (s_local_vad_open) {
+    s_local_vad_open = false;
+    s_local_vad_preroll_count = 0;
+    s_batch_count = 0;
+    s_batch_bin_len = 0;
+    log_info("[MIC_GATE] closed after tail_ms=%u", (unsigned)kLocalVadTailMs);
+  }
+  return false;
+}
+#endif
+
 void task_loop_mic(void* /*arg*/) {
   MicFrame frame;
   MicTracePacket trace{};
@@ -191,6 +278,9 @@ void task_loop_mic(void* /*arg*/) {
       enhance_voice_reset();
       if (mic && s_opus_encoder) opus_encoder_ctl(s_opus_encoder, OPUS_RESET_STATE);
       active_mic = mic;
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+      local_vad_reset();
+#endif
     }
     if (s_stat_log_ms == 0) {
       s_stat_log_ms = now;
@@ -266,7 +356,13 @@ void task_loop_mic(void* /*arg*/) {
         (void)usb_bench_write(data,sizeof(compact));
       } else (void)Serial.write(bytes, sizeof(trace));
     }
+#if defined(DESKBOT_LOCAL_VAD_GATE)
+    if (mic && local_vad_should_send(up_pcm, mic, now)) {
+      send_to_ws(up_pcm, trace.raw, mic);
+    }
+#else
     if (mic) send_to_ws(up_pcm, trace.raw, mic);
+#endif
     else ++s_stat_gate_ws;
   }
 }
